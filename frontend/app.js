@@ -300,6 +300,14 @@ function updateRiskReadout() {
   $("risk-score").textContent = String(combined);
   $("fog-band").textContent = c.fog_band;
 
+  const arc = $("gauge-arc");
+  if (arc) {
+    arc.style.strokeDashoffset = String(Math.max(0, 100 - combined));
+  }
+  if (typeof window.__setFogRisk === "function") {
+    window.__setFogRisk(combined);
+  }
+
   if (count > 0) {
     const sign = delta > 0 ? `+${delta}` : `${delta}`;
     $("community-impact").textContent = `${count} report${count === 1 ? "" : "s"} (${sign} vs forecast ${c.risk_score})`;
@@ -772,3 +780,105 @@ $("save-api").addEventListener("click", () => {
 loadBriefing("Delhi");
 loadRoute("Delhi", "Noida");
 loadAlerts();
+
+/* =====================================================================
+   Live Volumetric Fog Canvas (reacts dynamically to live risk score)
+   ===================================================================== */
+(function initVolumetricFog() {
+  const canvas = $("fog-canvas");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let targetRisk = 36;
+  let currentRisk = 36;
+  let t = 0;
+
+  window.__setFogRisk = (score) => { targetRisk = Number(score) || 0; };
+
+  function resize() {
+    canvas.width = Math.max(1, Math.floor(window.innerWidth * 0.6));
+    canvas.height = Math.max(1, Math.floor(window.innerHeight * 0.6));
+  }
+
+  const puffs = [
+    { x: 0.22, y: 0.16, r: 0.52, speed: 0.00055, phase: 0.2 },
+    { x: 0.78, y: 0.12, r: 0.48, speed: 0.00042, phase: 2.1 },
+    { x: 0.48, y: 0.28, r: 0.56, speed: 0.00035, phase: 4.3 },
+    { x: 0.15, y: 0.58, r: 0.44, speed: 0.00030, phase: 1.4 },
+    { x: 0.84, y: 0.62, r: 0.46, speed: 0.00038, phase: 3.5 },
+  ];
+
+  function draw() {
+    currentRisk += (targetRisk - currentRisk) * 0.04;
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    const intensity = 0.08 + (currentRisk / 100) * 0.18;
+    const rgb = currentRisk >= 65
+      ? "234, 97, 109"
+      : currentRisk >= 35
+        ? "233, 185, 90"
+        : "78, 200, 150";
+
+    for (const p of puffs) {
+      const cx = (p.x + Math.sin(t * p.speed * 100 + p.phase) * 0.11) * w;
+      const cy = (p.y + Math.cos(t * p.speed * 70 + p.phase) * 0.06) * h;
+      const rad = Math.max(w, h) * p.r;
+      const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
+      grad.addColorStop(0, `rgba(${rgb}, ${intensity.toFixed(3)})`);
+      grad.addColorStop(0.55, `rgba(180, 200, 190, ${(intensity * 0.22).toFixed(3)})`);
+      grad.addColorStop(1, "rgba(11, 20, 17, 0)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    if (!reduced.matches) {
+      t += 1;
+      requestAnimationFrame(draw);
+    }
+  }
+
+  resize();
+  window.addEventListener("resize", resize);
+  draw();
+})();
+
+/* =====================================================================
+   Live Voice Morning Briefing (Web Speech API, EN + HI)
+   ===================================================================== */
+(function initVoiceBriefing() {
+  const btn = $("listen-btn");
+  const label = $("listen-label");
+  if (!btn || !("speechSynthesis" in window)) {
+    if (btn) btn.hidden = true;
+    return;
+  }
+
+  let speaking = false;
+
+  function setSpeaking(active) {
+    speaking = active;
+    btn.classList.toggle("is-speaking", active);
+    btn.setAttribute("aria-pressed", String(active));
+    if (label) label.textContent = active ? "Stop" : "Listen";
+  }
+
+  btn.addEventListener("click", () => {
+    if (speaking) {
+      window.speechSynthesis.cancel();
+      setSpeaking(false);
+      return;
+    }
+    const text = `${$("decision-headline")?.textContent || ""}. ${$("advisor-text")?.textContent || ""}`.trim();
+    if (!text) return;
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = selectedLang === "hi" ? "hi-IN" : "en-IN";
+    utter.rate = 0.98;
+    utter.onend = () => setSpeaking(false);
+    utter.onerror = () => setSpeaking(false);
+    setSpeaking(true);
+    window.speechSynthesis.speak(utter);
+  });
+})();

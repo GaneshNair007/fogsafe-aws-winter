@@ -822,8 +822,174 @@ summary {
   font-weight: 500;
 }
 
-/* Tactile press feedback under reduced-motion preference */
+/* =====================================================================
+   Atmospheric Living Instrument Layer (Motion-restrained & Awwwards-grade)
+   ===================================================================== */
+#fog-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.72;
+}
+
+.gauge-wrap {
+  position: relative;
+  width: 184px;
+  height: 104px;
+  margin-inline-start: auto;
+  display: grid;
+  align-items: end;
+  justify-items: center;
+}
+
+.risk-gauge {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.gauge-track {
+  stroke: rgba(246, 240, 228, 0.14);
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+
+.gauge-arc {
+  stroke: var(--low);
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  filter: drop-shadow(0 0 8px rgba(78, 200, 150, 0.35));
+  transition-property: stroke-dashoffset, stroke, filter;
+  transition-duration: 750ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.decision-band.warn .gauge-arc {
+  stroke: var(--warn);
+  filter: drop-shadow(0 0 10px rgba(233, 185, 90, 0.4));
+}
+
+.decision-band.danger .gauge-arc {
+  stroke: var(--high);
+  filter: drop-shadow(0 0 12px rgba(234, 97, 109, 0.45));
+}
+
+.gauge-wrap .score-display {
+  position: relative;
+  z-index: 1;
+  margin: 0 0 6px;
+  justify-content: center;
+}
+
+.gauge-wrap .score-num {
+  font-size: clamp(2.35rem, 4vw, 3rem);
+}
+
+/* Advisor Voice Button + Equalizer Bars */
+.advisor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.listen-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.eq-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+}
+
+.eq-bars i {
+  display: block;
+  width: 2px;
+  height: 4px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0.7;
+}
+
+.eq-bars i:nth-child(2) { height: 9px; }
+.eq-bars i:nth-child(3) { height: 6px; }
+.eq-bars i:nth-child(4) { height: 11px; }
+
+.listen-btn.is-speaking {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* Animated corridor progress line */
+.corridor-track {
+  position: relative;
+  overflow: hidden;
+}
+
+.corridor-track::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  inset-inline-start: 0;
+  height: 2px;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Timeline spotlight interaction */
+.bar-col {
+  transition-property: opacity, transform;
+  transition-duration: 180ms;
+  transition-timing-function: ease-out;
+}
+
+/* Motion strictly opt-in */
 @media (prefers-reduced-motion: no-preference) {
+  .status-dot {
+    position: relative;
+    animation: beaconPulse 2.4s ease-out infinite;
+  }
+
+  .corridor-track::before {
+    opacity: 0.85;
+    animation: corridorSweep 3.8s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  }
+
+  .listen-btn.is-speaking .eq-bars i {
+    animation: eqBounce 0.75s ease-in-out infinite alternate;
+  }
+  .listen-btn.is-speaking .eq-bars i:nth-child(2) { animation-delay: 0.14s; }
+  .listen-btn.is-speaking .eq-bars i:nth-child(3) { animation-delay: 0.28s; }
+  .listen-btn.is-speaking .eq-bars i:nth-child(4) { animation-delay: 0.42s; }
+
+  .dashboard:not(.hidden) .decision-band {
+    animation: editorialRise 550ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .dashboard:not(.hidden) .ledger {
+    animation: editorialRise 600ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+  }
+  .dashboard:not(.hidden) .workspace-grid {
+    animation: editorialRise 650ms cubic-bezier(0.22, 1, 0.36, 1) 150ms both;
+  }
+
+  .bar {
+    transform-origin: bottom center;
+    animation: barGrow 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
   button:active { scale: 0.96; }
 }
 
@@ -836,6 +1002,35 @@ summary {
   .text-btn:hover,
   .footer a:hover,
   summary:hover { color: var(--ink); }
+
+  .timeline:hover .bar-col { opacity: 0.42; }
+  .timeline .bar-col:hover { opacity: 1; transform: translateY(-4px); }
+}
+
+@keyframes beaconPulse {
+  0% { box-shadow: 0 0 0 0 rgba(78, 200, 150, 0.55); }
+  70% { box-shadow: 0 0 0 9px rgba(78, 200, 150, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(78, 200, 150, 0); }
+}
+
+@keyframes corridorSweep {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(320%); }
+}
+
+@keyframes eqBounce {
+  0% { height: 3px; opacity: 0.6; }
+  100% { height: 13px; opacity: 1; }
+}
+
+@keyframes editorialRise {
+  from { opacity: 0; transform: translateY(14px); filter: blur(4px); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+
+@keyframes barGrow {
+  from { transform: scaleY(0.12); opacity: 0.3; }
+  to { transform: scaleY(1); opacity: 1; }
 }
 
 /* Content-driven responsive breakpoints */
@@ -860,6 +1055,7 @@ summary {
   .masthead-controls { width: 100%; justify-content: space-between; }
   .search-inline { flex: 1; }
   .decision-score-col { text-align: start; }
+  .gauge-wrap { margin-inline-start: 0; }
   .score-display { justify-content: flex-start; }
   .timeline { grid-template-columns: repeat(6, minmax(0, 1fr)); row-gap: 1rem; }
   .corridor-track { grid-template-columns: 1fr; }
