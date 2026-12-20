@@ -13,6 +13,7 @@ import os
 import urllib.parse
 import urllib.request
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from typing import Any
 
@@ -257,39 +258,43 @@ def get_briefing(city_query: str) -> dict[str, Any]:
 
 
 def get_route_briefing(origin_query: str, destination_query: str) -> dict[str, Any]:
-    """Sample origin, midpoint, and destination for route-based fog stretch intelligence."""
+    """Sample origin, midpoint, and destination in parallel for route-based fog intelligence."""
     olat, olon, oname = _resolve_city(origin_query)
     dlat, dlon, dname = _resolve_city(destination_query)
     mlat, mlon = (olat + dlat) / 2.0, (olon + dlon) / 2.0
     distance_km = round(_haversine_km(olat, olon, dlat, dlon), 1)
     est_minutes = max(12, round((distance_km / 38.0) * 60))
 
-    segments: list[dict[str, Any]] = []
-    for label, lat, lon in (
+    points = (
         (oname, olat, olon),
         (f"{oname}–{dname} midpoint", mlat, mlon),
         (dname, dlat, dlon),
-    ):
+    )
+
+    def _sample(pt: tuple[str, float, float]) -> dict[str, Any]:
+        label, lat, lon = pt
         weather, aq = _fetch_point_conditions(lat, lon)
         cw = weather.get("current") or {}
         ca = aq.get("current") or {}
         vis_m = float(cw.get("visibility") or 10000.0)
         hum = float(cw.get("relative_humidity_2m") or 0.0)
         temp_c = float(cw.get("temperature_2m") or 0.0)
+        w_code = int(cw["weather_code"]) if cw.get("weather_code") is not None else None
         pm25 = float(ca.get("pm_2_5") or ca.get("pm2_5") or 0.0)
-        cls = classify_fog_risk(vis_m, hum, temp_c, pm25)
-        segments.append(
-            {
-                "label": label,
-                "lat": round(lat, 4),
-                "lon": round(lon, 4),
-                "visibility_m": round(vis_m),
-                "temp_c": round(temp_c, 1),
-                "pm25": round(pm25, 1),
-                "risk_score": cls["risk_score"],
-                "fog_band": cls["fog_band"],
-            }
-        )
+        cls = classify_fog_risk(vis_m, hum, temp_c, pm25, w_code)
+        return {
+            "label": label,
+            "lat": round(lat, 4),
+            "lon": round(lon, 4),
+            "visibility_m": round(vis_m),
+            "temp_c": round(temp_c, 1),
+            "pm25": round(pm25, 1),
+            "risk_score": cls["risk_score"],
+            "fog_band": cls["fog_band"],
+        }
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        segments = list(pool.map(_sample, points))
 
     worst = max(segments, key=lambda s: s["risk_score"])
     delay_min = 20 if worst["risk_score"] >= 65 else 10 if worst["risk_score"] >= 35 else 0
@@ -302,6 +307,47 @@ def get_route_briefing(origin_query: str, destination_query: str) -> dict[str, A
         "worst_segment": worst,
         "segments": segments,
     }
+
+
+def _archive_to_data_lake(prefix: str, payload: dict[str, Any]) -> bool:
+    """Optionally archive raw JSON snapshots to the KMS-encrypted S3 Bronze Data Lake."""
+    bucket = os.getenv("DATA_LAKE_BUCKET", "").strip()
+    if not bucket:
+        return False
+    try:
+        import boto3
+
+        now = datetime.now(timezone.utc)
+        key = f"bronze/{prefix}/{now:%Y/%m/%d}/{now:%H%M%S}-{uuid.uuid4().hex[:6]}.json"
+        boto3.client("s3").put_object(
+            Bucket=bucket,
+            Key=key,
+            Body=json.dumps(payload).encode("utf-8"),
+            ContentType="application/json",
+        )
+        return True
+    except Exception:
+        return False
+
+
+def generate_audio_briefing(payload: dict[str, Any]) -> dict[str, Any]:
+    """Generate an Amazon Polly audio morning briefing (or SSML fallback when Polly is not enabled)."""
+    text = str(payload.get("text") or "Good morning. Check FogSafe for live visibility.").strip()[:400]
+    lang = "hi" if payload.get("lang") == "hi" else "en"
+    voice_id = "Aditi" if lang == "hi" else "Kajal"
+    ssml = f"<speak><prosody rate='medium'>{text}</prosody></speak>"
+    if os.getenv("DATA_LAKE_BUCKET", "").strip():
+        try:
+            import base64
+            import boto3
+
+            polly = boto3.client("polly")
+            resp = polly.synthesize_speech(Text=text, OutputFormat="mp3", VoiceId=voice_id, Engine="neural")
+            audio_b64 = base64.b64encode(resp["AudioStream"].read()).decode("ascii")
+            return {"engine": f"amazon-polly:{voice_id}", "lang": lang, "audio_base64": audio_b64, "ssml": ssml}
+        except Exception:
+            pass
+    return {"engine": "ssml-fallback", "lang": lang, "ssml": ssml, "text": text}
 
 
 def generate_advisor(payload: dict[str, Any]) -> dict[str, Any]:
@@ -472,7 +518,9 @@ def lambda_handler(event: dict[str, Any], _context: Any = None) -> dict[str, Any
 
         if path.endswith("/api/briefing") and method == "GET":
             city = str(params.get("city") or "delhi")
-            return _response(200, get_briefing(city))
+            result = get_briefing(city)
+            _archive_to_data_lake("briefings", result)
+            return _response(200, result)
 
         if path.endswith("/api/route") and method == "GET":
             origin = str(params.get("origin") or "delhi")
@@ -483,6 +531,11 @@ def lambda_handler(event: dict[str, Any], _context: Any = None) -> dict[str, Any
             body_raw = event.get("body") or "{}"
             payload = json.loads(body_raw) if isinstance(body_raw, str) else body_raw
             return _response(200, generate_advisor(payload))
+
+        if path.endswith("/api/audio") and method == "POST":
+            body_raw = event.get("body") or "{}"
+            payload = json.loads(body_raw) if isinstance(body_raw, str) else body_raw
+            return _response(200, generate_audio_briefing(payload))
 
         if path.endswith("/api/alerts") and method == "POST":
             body_raw = event.get("body") or "{}"

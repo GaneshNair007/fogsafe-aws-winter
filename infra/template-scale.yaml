@@ -1,0 +1,249 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-09-31
+Description: >
+  FogSafe Production-Scale Serverless Stack — KMS, S3 Bronze Data Lake, DynamoDB (TTL + Streams),
+  SQS FIFO + DLQ, SNS, EventBridge Custom Bus & Schedule, Secrets Manager, X-Ray, and CloudWatch Alarms.
+  Strictly serverless (zero idle hourly charges from ElastiCache/OpenSearch/SageMaker endpoints).
+
+Globals:
+  Function:
+    Timeout: 15
+    MemorySize: 256
+    Runtime: python3.12
+    Tracing: Active
+
+Parameters:
+  AlertEmail:
+    Type: String
+    Default: ""
+    Description: Optional email address subscribed to the FogSafe SNS topic.
+  BedrockModelId:
+    Type: String
+    Default: ""
+    Description: Optional Amazon Bedrock model ID for bilingual advisor explanations.
+
+Conditions:
+  HasAlertEmail: !Not [!Equals [!Ref AlertEmail, ""]]
+
+Resources:
+  # 1. Customer-Managed KMS Key for end-to-end encryption
+  FogSafeKey:
+    Type: AWS::KMS::Key
+    Properties:
+      Description: CMK encrypting FogSafe DynamoDB, S3 Bronze Lake, and SQS FIFO queue
+      EnableKeyRotation: true
+      KeyPolicy:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: EnableRootPermissions
+            Effect: Allow
+            Principal:
+              AWS: !Sub "arn:aws:iam::${AWS::AccountId}:root"
+            Action: "kms:*"
+            Resource: "*"
+
+  # 2. S3 Data Lake (Bronze raw JSON snapshots with KMS + lifecycle)
+  FogSafeDataLakeBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: aws:kms
+              KMSMasterKeyID: !GetAtt FogSafeKey.Arn
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireBronzeAfter90Days
+            Status: Enabled
+            ExpirationInDays: 90
+
+  # 3. Secrets Manager for optional external weather API keys
+  FogSafeWeatherSecrets:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: fogsafe/weather-api-keys
+      Description: Optional WeatherAPI / OpenWeatherMap API keys (Open-Meteo requires no key).
+      SecretString: '{"WEATHERAPI_KEY":"","OPENWEATHER_KEY":""}'
+
+  # 4. DynamoDB Single-Table with TTL + Streams
+  FogSafeTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: fogsafe-platform-table
+      BillingMode: PAY_PER_REQUEST
+      SSESpecification:
+        SSEEnabled: true
+        SSEType: KMS
+        KMSMasterKeyId: !GetAtt FogSafeKey.Arn
+      StreamSpecification:
+        StreamViewType: NEW_AND_OLD_IMAGES
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+      AttributeDefinitions:
+        - AttributeName: alert_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: alert_id
+          KeyType: HASH
+
+  # 5. SQS FIFO Queue + Dead-Letter Queue for durable ordered alert delivery
+  FogSafeAlertsDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: fogsafe-alerts-dlq.fifo
+      FifoQueue: true
+      ContentBasedDeduplication: true
+      KmsMasterKeyId: !GetAtt FogSafeKey.Arn
+
+  FogSafeAlertsQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: fogsafe-alerts.fifo
+      FifoQueue: true
+      ContentBasedDeduplication: true
+      KmsMasterKeyId: !GetAtt FogSafeKey.Arn
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt FogSafeAlertsDLQ.Arn
+        maxReceiveCount: 3
+
+  # 6. SNS Topic for SMS / Email fan-out
+  FogSafeAlertsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: fogsafe-commute-notifications
+      DisplayName: FogSafe Commute Safety Alerts
+
+  FogSafeEmailSub:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlertEmail
+    Properties:
+      Protocol: email
+      Endpoint: !Ref AlertEmail
+      TopicArn: !Ref FogSafeAlertsTopic
+
+  # 7. EventBridge Custom Bus
+  FogSafeEventBus:
+    Type: AWS::Events::EventBus
+    Properties:
+      Name: fogsafe-risk-bus
+
+  # 8. HTTP API
+  FogSafeApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins: ["*"]
+        AllowHeaders: ["Content-Type"]
+        AllowMethods: ["GET", "POST", "OPTIONS"]
+
+  # 9. Core Serverless Function
+  FogSafeFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend/
+      Handler: lambda_function.lambda_handler
+      Description: Pan-India FogSafe core Lambda with parallel route checks, S3 Bronze archiving, SQS FIFO fan-out, Bedrock/Polly/Comprehend hooks.
+      Environment:
+        Variables:
+          ALERTS_TABLE: !Ref FogSafeTable
+          ALERTS_TOPIC_ARN: !Ref FogSafeAlertsTopic
+          ALERTS_QUEUE_URL: !Ref FogSafeAlertsQueue
+          DATA_LAKE_BUCKET: !Ref FogSafeDataLakeBucket
+          BEDROCK_MODEL_ID: !Ref BedrockModelId
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref FogSafeTable
+        - S3CrudPolicy:
+            BucketName: !Ref FogSafeDataLakeBucket
+        - SQSSendMessagePolicy:
+            QueueName: !GetAtt FogSafeAlertsQueue.QueueName
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt FogSafeAlertsTopic.TopicName
+        - Statement:
+            - Effect: Allow
+              Action:
+                - kms:Decrypt
+                - kms:GenerateDataKey
+              Resource: !GetAtt FogSafeKey.Arn
+            - Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+                - polly:SynthesizeSpeech
+                - comprehend:DetectSentiment
+                - secretsmanager:GetSecretValue
+              Resource: "*"
+      Events:
+        HealthCheck:
+          Type: HttpApi
+          Properties: { ApiId: !Ref FogSafeApi, Path: /health, Method: GET }
+        Briefing:
+          Type: HttpApi
+          Properties: { ApiId: !Ref FogSafeApi, Path: /api/briefing, Method: GET }
+        RouteBriefing:
+          Type: HttpApi
+          Properties: { ApiId: !Ref FogSafeApi, Path: /api/route, Method: GET }
+        Advisor:
+          Type: HttpApi
+          Properties: { ApiId: !Ref FogSafeApi, Path: /api/advisor, Method: POST }
+        AudioBriefing:
+          Type: HttpApi
+          Properties: { ApiId: !Ref FogSafeApi, Path: /api/audio, Method: POST }
+        SaveAlert:
+          Type: HttpApi
+          Properties: { ApiId: !Ref FogSafeApi, Path: /api/alerts, Method: POST }
+        ListAlerts:
+          Type: HttpApi
+          Properties: { ApiId: !Ref FogSafeApi, Path: /api/alerts, Method: GET }
+        SaveReport:
+          Type: HttpApi
+          Properties: { ApiId: !Ref FogSafeApi, Path: /api/reports, Method: POST }
+        ListReports:
+          Type: HttpApi
+          Properties: { ApiId: !Ref FogSafeApi, Path: /api/reports, Method: GET }
+        HourlyMonitor:
+          Type: Schedule
+          Properties:
+            Schedule: rate(1 hour)
+            Description: Hourly fog corridor check and alert evaluation.
+
+  # 10. CloudWatch Alarm on Lambda errors
+  FogSafeErrorAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: fogsafe-lambda-errors
+      AlarmDescription: Triggers when FogSafe core Lambda logs 1+ errors in 5 minutes.
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref FogSafeFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      AlarmActions:
+        - !Ref FogSafeAlertsTopic
+
+Outputs:
+  ApiBaseUrl:
+    Description: Production HTTP API endpoint URL
+    Value: !Sub "https://${FogSafeApi}.execute-api.${AWS::Region}.amazonaws.com"
+  DataLakeBucket:
+    Description: Encrypted S3 Bronze Data Lake bucket
+    Value: !Ref FogSafeDataLakeBucket
+  AlertsQueueUrl:
+    Description: SQS FIFO queue URL for durable ordered alert delivery
+    Value: !Ref FogSafeAlertsQueue
+  AlertsTopicArn:
+    Description: SNS topic ARN for proactive notifications
+    Value: !Ref FogSafeAlertsTopic
+  KmsKeyArn:
+    Description: Customer-managed KMS key ARN
+    Value: !GetAtt FogSafeKey.Arn
