@@ -2,6 +2,9 @@
 
 Built from scratch on **December 20, 2026** for **WeMakeDevs Winter Hacks (Event 03 · Bharat Builds Tour × AWS Builder Center)**.
 
+- **Live AWS Amplify App (`ap-south-1`):** https://main.d23pp6mlxvmo80.amplifyapp.com/
+- **AWS Lambda Function URL (`ap-south-1`):** https://yofshdh5fupacoqw24yqtirlge0vvctn.lambda-url.ap-south-1.on.aws/
+
 **Who it's for:** Students, commuters, and families across North & urban India navigating dense winter fog, low visibility, and poor morning air quality (PM2.5).
 
 ## Architecture (AWS Serverless)
