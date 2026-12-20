@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FogSafe — Winter Morning Visibility &amp; Commute Planner</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="mist-bg" aria-hidden="true"></div>
+  <main class="container">
+    <header class="hero">
+      <div class="badge">AWS Winter Hacks 2026 · Live Weather + Air Quality</div>
+      <h1>Fog<span>Safe</span></h1>
+      <p class="subtitle">
+        Know the safest winter departure window before you step into the fog.
+        Live visibility, PM2.5 air quality, and commute alerts powered by <strong>AWS Lambda + API Gateway + DynamoDB</strong>.
+      </p>
+
+      <form id="city-form" class="search-row">
+        <input id="city-input" type="text" value="Delhi" placeholder="Enter an Indian city (e.g. Delhi, Lucknow, Bengaluru)..." aria-label="City name" />
+        <button type="submit" id="check-btn">Check Fog Window</button>
+      </form>
+      <div class="quick-cities" aria-label="Quick city presets">
+        <button type="button" data-city="Delhi">Delhi</button>
+        <button type="button" data-city="Lucknow">Lucknow</button>
+        <button type="button" data-city="Chandigarh">Chandigarh</button>
+        <button type="button" data-city="Jaipur">Jaipur</button>
+        <button type="button" data-city="Bengaluru">Bengaluru</button>
+        <button type="button" data-city="Mumbai">Mumbai</button>
+      </div>
+    </header>
+
+    <section id="status-bar" class="status-bar" role="status">Loading live winter briefing…</section>
+
+    <section id="dashboard" class="dashboard hidden">
+      <div class="grid metrics">
+        <article class="card risk-card">
+          <span class="label">Fog &amp; Air Risk</span>
+          <div class="big-row">
+            <span id="risk-score" class="big">--</span>
+            <span id="fog-band" class="pill">--</span>
+          </div>
+          <p id="advice" class="advice">--</p>
+        </article>
+        <article class="card">
+          <span class="label">Visibility</span>
+          <div id="visibility" class="big">--</div>
+          <span id="humidity" class="meta">Humidity --</span>
+        </article>
+        <article class="card">
+          <span class="label">Temperature</span>
+          <div id="temp" class="big">--</div>
+          <span id="wind" class="meta">Wind --</span>
+        </article>
+        <article class="card">
+          <span class="label">PM2.5 / US AQI</span>
+          <div id="pm25" class="big">--</div>
+          <span id="air-band" class="meta">Air --</span>
+        </article>
+      </div>
+
+      <section class="card best-window">
+        <div>
+          <span class="label">Recommended Departure Window (Next 12h)</span>
+          <h2 id="best-time">--:-- IST</h2>
+          <p id="best-detail" class="meta">--</p>
+        </div>
+        <button type="button" id="copy-briefing">Copy WhatsApp Briefing</button>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>12-Hour Fog Risk Timeline</h2>
+          <span id="backend-badge" class="meta">AWS Lambda / Open-Meteo</span>
+        </div>
+        <div id="timeline" class="timeline"></div>
+      </section>
+
+      <section class="grid two-col">
+        <article class="card">
+          <h2>Save Morning Alert (DynamoDB)</h2>
+          <form id="alert-form" class="stack">
+            <label>Leave Time
+              <input id="alert-time" type="time" value="08:00" required />
+            </label>
+            <label>Alert if Risk ≥
+              <input id="alert-threshold" type="number" min="10" max="100" value="45" required />
+            </label>
+            <label>Commute Note
+              <input id="alert-note" type="text" maxlength="120" value="College / office morning commute" required />
+            </label>
+            <button type="submit">Save Alert</button>
+          </form>
+          <p id="alert-msg" class="meta"></p>
+        </article>
+
+        <article class="card">
+          <h2>Saved Commute Alerts</h2>
+          <ul id="alerts-list" class="alerts-list">
+            <li class="meta">No alerts saved yet.</li>
+          </ul>
+        </article>
+      </section>
+
+      <section class="card api-config">
+        <details>
+          <summary>AWS Backend Endpoint Settings</summary>
+          <div class="config-row">
+            <input id="api-base" type="url" placeholder="https://your-api.execute-api.region.amazonaws.com (leave blank for direct Open-Meteo)" />
+            <button type="button" id="save-api">Apply</button>
+          </div>
+          <p class="meta">When blank, FogSafe runs directly against Open-Meteo live APIs and stores alerts locally. Paste your AWS API Gateway / Lambda Function URL to route requests through AWS Lambda + DynamoDB.</p>
+        </details>
+      </section>
+    </section>
+
+    <footer class="footer">
+      <span>Built for WeMakeDevs Winter Hacks (Dec 17–20, 2026) · MIT License</span>
+      <span>Live data: Open-Meteo Weather &amp; Air Quality</span>
+    </footer>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
