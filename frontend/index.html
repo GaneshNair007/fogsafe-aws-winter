@@ -3,23 +3,25 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>FogSafe — Winter morning visibility &amp; commute dispatch</title>
+  <title>FogSafe — Winter Visibility &amp; Commute Dispatch</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="shell">
-    <!-- Asymmetric editorial masthead -->
-    <header class="masthead">
-      <div class="masthead-top">
-        <div class="brand-block">
-          <h1 class="wordmark">FogSafe</h1>
-          <span class="edition">India winter dispatch · Live</span>
-        </div>
+  <div class="atmosphere" aria-hidden="true"></div>
 
-        <form id="city-form" class="search-form" role="search">
+  <div class="shell">
+    <!-- Compact single-row editorial masthead -->
+    <header class="masthead">
+      <div class="brand-group">
+        <a href="#top" class="wordmark" id="top">Fog<span>Safe</span></a>
+        <span class="masthead-meta" id="status-bar" role="status" aria-live="polite">Checking live sky…</span>
+      </div>
+
+      <div class="masthead-controls">
+        <form id="city-form" class="search-inline" role="search">
           <label for="city-input" class="sr-only">City name</label>
           <input
             id="city-input"
@@ -31,222 +33,222 @@
           />
           <button type="submit" id="check-btn" class="btn-primary">Check</button>
         </form>
-      </div>
 
-      <nav class="city-strip" aria-label="Quick city presets">
-        <span class="strip-label">Cities</span>
-        <div class="quick-cities" role="group" aria-label="Select a city">
-          <button type="button" data-city="Delhi" aria-pressed="true">Delhi</button>
-          <button type="button" data-city="Lucknow" aria-pressed="false">Lucknow</button>
-          <button type="button" data-city="Chandigarh" aria-pressed="false">Chandigarh</button>
-          <button type="button" data-city="Jaipur" aria-pressed="false">Jaipur</button>
-          <button type="button" data-city="Shimla" aria-pressed="false">Shimla</button>
-          <button type="button" data-city="Bengaluru" aria-pressed="false">Bengaluru</button>
+        <div class="lang-switch" role="group" aria-label="Advice language">
+          <button type="button" data-lang="en" aria-pressed="true">EN</button>
+          <span class="lang-sep" aria-hidden="true">/</span>
+          <button type="button" data-lang="hi" aria-pressed="false">हिं</button>
         </div>
-        <span id="status-bar" class="status-inline" role="status" aria-live="polite">Checking live conditions…</span>
-      </nav>
+      </div>
     </header>
 
-    <main id="dashboard" class="dashboard hidden">
-      <!-- Primary verdict: typography & space, no boxed card -->
-      <section id="decision-card" class="verdict-band" aria-live="polite">
-        <div class="verdict-main">
-          <div class="verdict-meta">
-            <span class="kicker" id="decision-kicker">Commute decision</span>
-            <span class="sep" aria-hidden="true">/</span>
-            <div class="lang-toggle" role="group" aria-label="Advice language">
-              <button type="button" data-lang="en" aria-pressed="true">EN</button>
-              <button type="button" data-lang="hi" aria-pressed="false">हिं</button>
-            </div>
-          </div>
+    <!-- Quiet typographic city index -->
+    <nav class="city-strip" aria-label="Quick city presets">
+      <div class="city-tabs" role="group">
+        <button type="button" data-city="Delhi" aria-pressed="true">Delhi</button>
+        <button type="button" data-city="Lucknow" aria-pressed="false">Lucknow</button>
+        <button type="button" data-city="Chandigarh" aria-pressed="false">Chandigarh</button>
+        <button type="button" data-city="Jaipur" aria-pressed="false">Jaipur</button>
+        <button type="button" data-city="Shimla" aria-pressed="false">Shimla</button>
+        <button type="button" data-city="Bengaluru" aria-pressed="false">Bengaluru</button>
+      </div>
+      <span class="region-tag">AWS · ap-south-1</span>
+    </nav>
 
-          <h2 id="decision-headline" class="verdict-headline">--</h2>
-          <p id="decision-reason" class="verdict-lead">--</p>
-          <p id="community-adjust-note" class="adjust-note hidden"></p>
+    <main id="dashboard" class="dashboard hidden">
+      <!-- Dominant editorial decision band — immediately above the fold -->
+      <section id="decision-card" class="decision-band" aria-live="polite">
+        <div class="decision-lead">
+          <div class="kicker-row">
+            <span id="decision-icon" class="status-dot" aria-hidden="true"></span>
+            <span class="eyebrow-text" id="decision-kicker">Commute decision</span>
+          </div>
+          <h1 id="decision-headline">--</h1>
+          <p id="decision-reason" class="lead-copy">--</p>
         </div>
 
-        <aside class="verdict-index" aria-label="Composite risk score">
-          <div class="index-label">Risk index</div>
-          <div id="risk-score" class="index-value">--</div>
-          <div class="index-status">
-            <span id="decision-icon" class="status-mark" aria-hidden="true">●</span>
-            <span id="fog-band">--</span>
+        <div class="decision-score-col">
+          <div class="score-label">Combined risk</div>
+          <div class="score-display">
+            <span id="risk-score" class="score-num">--</span>
+            <span class="score-denom">/100</span>
           </div>
-          <button type="button" id="copy-briefing" class="btn-text">Copy WhatsApp briefing</button>
-          <span id="copy-status" class="sr-only" role="status" aria-live="polite"></span>
-        </aside>
+          <div class="score-meta">
+            <span id="fog-band" class="band-text">--</span>
+            <span id="community-impact" class="impact-text">Forecast baseline</span>
+          </div>
+        </div>
       </section>
 
-      <!-- Commuter profile selector: clean underlined tabs, no pill cloud -->
-      <section class="profile-bar" aria-label="Commuter profile">
-        <span class="strip-label">Travelling as</span>
-        <div class="profile-chips" role="group" aria-label="Choose commuter profile">
+      <!-- Clean underline commuter profile tabs -->
+      <div class="profile-bar" role="group" aria-label="Commuter profile">
+        <span class="bar-label">Mode</span>
+        <div class="profile-tabs">
           <button type="button" data-profile="car" aria-pressed="true">Car</button>
           <button type="button" data-profile="two-wheeler" aria-pressed="false">Two-wheeler</button>
           <button type="button" data-profile="school" aria-pressed="false">School bus</button>
           <button type="button" data-profile="elderly" aria-pressed="false">Elderly / walking</button>
           <button type="button" data-profile="sensitive" aria-pressed="false">Pollution-sensitive</button>
         </div>
+      </div>
+
+      <!-- 4-column hairline ledger (no boxy cards) -->
+      <section class="ledger" aria-label="Current conditions">
+        <div class="ledger-cell">
+          <span class="cell-label">Visibility</span>
+          <div id="visibility" class="cell-value">--</div>
+          <span id="humidity" class="cell-sub">Humidity --</span>
+        </div>
+        <div class="ledger-cell">
+          <span class="cell-label">Temperature</span>
+          <div id="temp" class="cell-value">--</div>
+          <span id="wind" class="cell-sub">Wind --</span>
+        </div>
+        <div class="ledger-cell">
+          <span class="cell-label">PM2.5</span>
+          <div id="pm25" class="cell-value">--</div>
+          <span id="air-band" class="cell-sub">Air --</span>
+        </div>
+        <div class="ledger-cell cell-accent">
+          <span class="cell-label">Best departure</span>
+          <div id="best-time" class="cell-value">--:--</div>
+          <span id="best-detail" class="cell-sub">IST window</span>
+        </div>
       </section>
 
-      <!-- Open metric ledger divided by hairlines -->
-      <section class="metric-ledger" aria-label="Current conditions">
-        <div class="metric-cell">
-          <span class="kicker">Visibility</span>
-          <div id="visibility" class="metric-val">--</div>
-          <span id="humidity" class="metric-sub">Humidity --</span>
-        </div>
-        <div class="metric-cell">
-          <span class="kicker">Temperature</span>
-          <div id="temp" class="metric-val">--</div>
-          <span id="wind" class="metric-sub">Wind --</span>
-        </div>
-        <div class="metric-cell">
-          <span class="kicker">PM2.5 / US AQI</span>
-          <div id="pm25" class="metric-val">--</div>
-          <span id="air-band" class="metric-sub">Air --</span>
-        </div>
-        <div class="metric-cell">
-          <span class="kicker">Best window</span>
-          <div id="best-time" class="metric-val">--:--</div>
-          <span id="best-detail" class="metric-sub">Next 12 hours</span>
-        </div>
-      </section>
-
-      <!-- Two-column editorial body: Advisor + Route Corridor -->
-      <section class="editorial-split">
-        <!-- Narrow reading column for bilingual advisor -->
-        <article class="advisor-col">
-          <div class="section-head">
-            <h2 class="section-title">Commute advisor</h2>
-            <span id="advisor-engine" class="meta">Bedrock-ready</span>
-          </div>
-          <p id="advisor-text" class="advisor-prose">Loading reasoning combining visibility, PM2.5, weather, and commute duration…</p>
-          <div class="advisor-meta-row">
-            <span id="advisor-factors" class="meta">Visibility · PM2.5 · Weather · Duration</span>
-            <button type="button" id="refresh-advisor" class="btn-text">Refresh</button>
-          </div>
-          <p id="advice" class="sr-only">--</p>
-        </article>
-
-        <!-- Transit-style route corridor strip -->
-        <article class="route-col">
-          <div class="section-head">
-            <h2 class="section-title">Route corridor</h2>
-            <span id="route-meta" class="meta">Origin → Midpoint → Destination</span>
-          </div>
-
-          <form id="route-form" class="route-form">
-            <div class="field-inline">
-              <label for="route-origin">From</label>
-              <input id="route-origin" name="origin" type="text" autocomplete="address-level2" value="Delhi" placeholder="Origin" required />
-            </div>
-            <div class="field-inline">
-              <label for="route-dest">To</label>
-              <input id="route-dest" name="destination" type="text" autocomplete="address-level2" value="Noida" placeholder="Destination" required />
-            </div>
-            <button type="submit" id="check-route-btn" class="btn-secondary">Check</button>
-          </form>
-
-          <div class="route-presets" role="group" aria-label="Popular commute corridors">
-            <button type="button" data-origin="Delhi" data-dest="Noida">Delhi → Noida</button>
-            <button type="button" data-origin="Gurugram" data-dest="Delhi">Gurugram → Delhi</button>
-            <button type="button" data-origin="Chandigarh" data-dest="Ambala">Chandigarh → Ambala</button>
-          </div>
-
-          <p id="route-status" class="route-verdict" role="status" aria-live="polite"></p>
-          <div id="route-segments" class="corridor-track hidden" aria-label="Route stretch risk breakdown"></div>
-        </article>
-      </section>
-
-      <!-- 12-hour forecast sitting directly on the canvas -->
-      <section class="timeline-band">
-        <div class="section-head">
-          <h2 class="section-title">12-hour fog risk</h2>
-          <div class="timeline-legend" aria-hidden="true">
-            <span class="legend-item"><span class="swatch"></span>Low 0–34</span>
-            <span class="legend-item"><span class="swatch warn"></span>Caution 35–64</span>
-            <span class="legend-item"><span class="swatch danger"></span>High 65+</span>
-            <span class="sep" aria-hidden="true">·</span>
-            <span id="backend-badge" class="meta">AWS Lambda / Open-Meteo</span>
-          </div>
-        </div>
-        <div id="timeline" class="timeline" role="list" aria-label="Hourly fog risk forecast"></div>
-      </section>
-
-      <!-- Operations split: Proactive alerts + Community reports -->
-      <section class="ops-split">
-        <div class="ops-col">
-          <div class="section-head">
-            <h2 class="section-title">Morning alert</h2>
-            <span class="meta">EventBridge · Lambda · SNS</span>
-          </div>
-          <form id="alert-form" class="alert-form">
-            <div class="form-grid">
-              <div class="field">
-                <label for="alert-time">Leave time</label>
-                <input id="alert-time" name="leave_time" type="time" value="08:00" required />
-              </div>
-              <div class="field">
-                <label for="alert-threshold">Risk threshold</label>
-                <input id="alert-threshold" name="threshold_risk" type="number" inputmode="numeric" min="10" max="100" value="45" required />
-              </div>
-            </div>
-            <div class="field">
-              <label for="alert-contact">Email or phone for SNS alert (optional)</label>
-              <input id="alert-contact" name="contact" type="text" autocomplete="email" placeholder="you@example.com or +91…" />
-            </div>
-            <div class="field">
-              <label for="alert-note">Commute note</label>
-              <input id="alert-note" name="note" type="text" maxlength="120" value="Morning commute" required />
-            </div>
-            <button type="submit" class="btn-primary">Save alert</button>
-          </form>
-          <p id="alert-msg" class="feedback-msg" role="status" aria-live="polite"></p>
-        </div>
-
-        <div class="ops-col">
-          <div class="section-head">
-            <h2 class="section-title">Saved alerts</h2>
-            <span class="meta">Latest first</span>
-          </div>
-          <ul id="alerts-list" class="ledger-list">
-            <li class="meta empty-state">No commute alerts yet. Set a leave time and threshold on the left.</li>
-          </ul>
-
-          <div class="community-block">
+      <!-- Asymmetric main workspace -->
+      <div class="workspace-grid">
+        <!-- Left wide column: Timeline + Route Corridor -->
+        <div class="workspace-main">
+          <section class="panel-section">
             <div class="section-head">
-              <h2 class="section-title">Road reports</h2>
-              <span id="report-count" class="meta">0 today</span>
+              <h2>12-hour risk forecast</h2>
+              <div class="legend-inline" aria-hidden="true">
+                <span><i class="dot low"></i>Low</span>
+                <span><i class="dot warn"></i>Caution</span>
+                <span><i class="dot high"></i>High</span>
+              </div>
             </div>
-            <p class="meta">Blends directly into the live risk index above.</p>
-            <div class="report-actions" role="group" aria-label="Submit a visibility report">
+            <div id="timeline" class="timeline" role="list" aria-label="Hourly fog risk forecast"></div>
+            <p id="backend-badge" class="source-note">Source: AWS Lambda / Open-Meteo</p>
+          </section>
+
+          <section class="panel-section route-section">
+            <div class="section-head">
+              <div>
+                <h2>Route corridor check</h2>
+                <p id="route-summary-meta" class="section-sub">Origin · Midpoint · Destination</p>
+              </div>
+              <div class="corridor-presets" role="group" aria-label="Quick commute corridors">
+                <button type="button" class="text-btn corridor-btn" data-origin="Delhi" data-dest="Noida">Delhi → Noida</button>
+                <button type="button" class="text-btn corridor-btn" data-origin="Gurugram" data-dest="Delhi">Gurugram → Delhi</button>
+                <button type="button" class="text-btn corridor-btn" data-origin="Chandigarh" data-dest="Ambala">Chandigarh → Ambala</button>
+              </div>
+            </div>
+
+            <form id="route-form" class="route-form">
+              <div class="field-group">
+                <label for="route-origin">Origin</label>
+                <input id="route-origin" name="origin" type="text" autocomplete="address-level2" value="Delhi" placeholder="Starting city" required />
+              </div>
+              <div class="field-group">
+                <label for="route-destination">Destination</label>
+                <input id="route-destination" name="destination" type="text" autocomplete="address-level2" value="Noida" placeholder="Destination city" required />
+              </div>
+              <button type="submit" id="check-route-btn" class="btn-secondary">Analyze route</button>
+            </form>
+
+            <p id="route-status" class="inline-status" role="status" aria-live="polite"></p>
+            <div id="route-segments" class="corridor-track" aria-live="polite"></div>
+          </section>
+        </div>
+
+        <!-- Right editorial rail: Advisor + Briefing Action + Base Advice -->
+        <aside class="workspace-rail">
+          <section class="advisor-block">
+            <div class="advisor-head">
+              <span class="cell-label">AI commute advisor</span>
+              <span id="advisor-engine" class="engine-label">Advisory</span>
+            </div>
+            <p id="advisor-text" class="advisor-prose">Calculating visibility, PM2.5, weather, and commute duration guidance…</p>
+            <p id="advice" class="advisor-sub">--</p>
+            <div class="advisor-actions">
+              <button type="button" id="copy-briefing" class="btn-primary">Copy WhatsApp briefing</button>
+              <span id="copy-status" class="sr-only" role="status" aria-live="polite"></span>
+            </div>
+          </section>
+
+          <section class="panel-section rail-section">
+            <div class="section-head">
+              <h2>Road reports</h2>
+              <span id="report-count" class="section-sub">0 today</span>
+            </div>
+            <p class="section-sub">Recent commuter reports adjust the live risk score above.</p>
+            <div class="report-grid" role="group" aria-label="Submit a visibility report">
               <button type="button" class="report-btn" data-report="dense">Dense fog</button>
               <button type="button" class="report-btn" data-report="mist">Light mist</button>
               <button type="button" class="report-btn" data-report="hazard">Hazardous road</button>
-              <button type="button" class="report-btn" data-report="clear">Clear</button>
+              <button type="button" class="report-btn" data-report="clear">Clear road</button>
             </div>
-            <p id="report-msg" class="feedback-msg" role="status" aria-live="polite"></p>
-            <ul id="reports-list" class="ledger-list"></ul>
-          </div>
+            <p id="report-msg" class="inline-status" role="status" aria-live="polite"></p>
+            <ul id="reports-list" class="clean-list"></ul>
+          </section>
+        </aside>
+      </div>
+
+      <!-- Lower utility band: Alerts -->
+      <section class="utility-band">
+        <div class="panel-section">
+          <h2>Proactive morning alerts</h2>
+          <p class="section-sub">Monitored hourly via AWS EventBridge &amp; Lambda, with optional SNS notifications.</p>
+          <form id="alert-form" class="alert-grid">
+            <div class="field-group">
+              <label for="alert-time">Leave time</label>
+              <input id="alert-time" name="leave_time" type="time" value="08:00" required />
+            </div>
+            <div class="field-group">
+              <label for="alert-threshold">Risk threshold</label>
+              <input id="alert-threshold" name="threshold_risk" type="number" inputmode="numeric" min="10" max="100" value="45" required />
+            </div>
+            <div class="field-group span-2">
+              <label for="alert-contact">Email or phone (optional)</label>
+              <input id="alert-contact" name="contact" type="text" autocomplete="email" placeholder="you@example.com or +91…" maxlength="120" />
+            </div>
+            <div class="field-group span-2">
+              <label for="alert-note">Commute note</label>
+              <input id="alert-note" name="note" type="text" maxlength="120" value="Morning college commute" required />
+            </div>
+            <div class="span-2 form-submit-row">
+              <button type="submit" class="btn-primary">Save alert</button>
+              <p id="alert-msg" class="inline-status" role="status" aria-live="polite"></p>
+            </div>
+          </form>
+        </div>
+
+        <div class="panel-section">
+          <h2>Saved alerts</h2>
+          <ul id="alerts-list" class="clean-list">
+            <li class="empty-note">No commute alerts yet. Set a leave time and risk threshold to plan ahead before dense fog hits.</li>
+          </ul>
         </div>
       </section>
 
-      <section class="settings-band">
+      <!-- Subtle endpoint disclosure -->
+      <section class="config-strip">
         <details>
-          <summary>Backend endpoint</summary>
+          <summary>Backend endpoint settings</summary>
           <div class="config-row">
             <label for="api-base" class="sr-only">AWS Lambda API URL</label>
             <input id="api-base" name="api_base" type="url" autocomplete="url" placeholder="https://yofshdh5fupacoqw24yqtirlge0vvctn.lambda-url.ap-south-1.on.aws" />
             <button type="button" id="save-api" class="btn-secondary">Apply</button>
           </div>
-          <p class="meta">Connected to AWS Lambda (ap-south-1). Falls back to direct Open-Meteo when unreachable.</p>
+          <p class="section-sub">Connected to AWS Lambda (ap-south-1). Falls back cleanly to direct Open-Meteo when unreachable.</p>
         </details>
       </section>
     </main>
 
     <footer class="footer">
-      <span>FogSafe · Winter Hacks 2026 (MIT)</span>
+      <span>FogSafe · Winter visibility &amp; commute dispatch · MIT License</span>
       <a href="https://github.com/GaneshNair007/fogsafe-aws-winter" target="_blank" rel="noreferrer">View source on GitHub ↗</a>
     </footer>
   </div>
