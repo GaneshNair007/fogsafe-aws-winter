@@ -3,6 +3,7 @@ const CITY_COORDS = {
   noida: [28.5355, 77.3910, "Noida"],
   gurugram: [28.4595, 77.0266, "Gurugram"],
   chandigarh: [30.7333, 76.7794, "Chandigarh"],
+  ambala: [30.3782, 76.7767, "Ambala"],
   lucknow: [26.8467, 80.9462, "Lucknow"],
   jaipur: [26.9124, 75.7873, "Jaipur"],
   shimla: [31.1048, 77.1734, "Shimla"],
@@ -68,33 +69,54 @@ const PROFILE_CONFIG = {
       },
     },
   },
-  sensitive: {
-    label: { en: "Walking / pollution-sensitive", hi: "पैदल / संवेदनशील" },
+  elderly: {
+    label: { en: "Elderly / walking", hi: "बुज़ुर्ग / पैदल" },
     offset: 12,
     tip: {
       high: {
-        en: "Skip outdoor morning walks today. Close windows and wear an N95 mask if stepping out.",
-        hi: "आज सुबह की बाहरी सैर टालें। खिड़कियां बंद रखें और बाहर निकलें तो N95 मास्क पहनें।",
+        en: "Avoid early morning walks in low visibility and cold damp air. Wait for warmer daylight.",
+        hi: "कम दृश्यता और ठंडी नम हवा में सुबह की सैर टालें। धूप निकलने का इंतज़ार करें।",
       },
       warn: {
-        en: "Postpone outdoor exercise until the cleaner midday window. Stay on well-lit footpaths.",
-        hi: "दोपहर के साफ़ समय तक बाहरी व्यायाम टालें और रोशन फुटपाथ का ही उपयोग करें।",
+        en: "Stay on well-lit footpaths, wear reflective clothing, and carry warm layers.",
+        hi: "रोशन फुटपाथ का उपयोग करें, हल्के चमकीले कपड़े पहनें और गर्म परत रखें।",
       },
       low: {
-        en: "Manageable air and visibility for a short morning walk.",
-        hi: "सुबह की हल्की सैर के लिए हवा और दृश्यता ठीक है।",
+        en: "Comfortable conditions for a calm morning walk.",
+        hi: "सुबह की शांत सैर के लिए मौसम अनुकूल है।",
+      },
+    },
+  },
+  sensitive: {
+    label: { en: "Pollution-sensitive", hi: "प्रदूषण-संवेदनशील" },
+    offset: 14,
+    tip: {
+      high: {
+        en: "Skip outdoor exercise today. Keep windows closed and wear an N95 mask outdoors.",
+        hi: "आज बाहरी व्यायाम टालें। खिड़कियां बंद रखें और बाहर निकलते समय N95 मास्क पहनें।",
+      },
+      warn: {
+        en: "Postpone outdoor activity until midday when PM2.5 usually dips.",
+        hi: "दोपहर तक बाहरी गतिविधि टालें जब PM2.5 सामान्यतः कम होता है।",
+      },
+      low: {
+        en: "Air quality is relatively manageable for short trips.",
+        hi: "छोटी यात्राओं के लिए हवा अपेक्षाकृत ठीक है।",
       },
     },
   },
 };
 
 const REPORT_LABELS = {
-  dense: { en: "Dense fog reported", hi: "घना कोहरा" },
-  mist: { en: "Light mist reported", hi: "हल्की धुंध" },
-  clear: { en: "Clear road reported", hi: "साफ़ सड़क" },
+  dense: { en: "Dense fog reported", hi: "घना कोहरा", delta: 8 },
+  mist: { en: "Light mist reported", hi: "हल्की धुंध", delta: 3 },
+  hazard: { en: "Hazardous road reported", hi: "ख़तरनाक सड़क", delta: 10 },
+  clear: { en: "Clear road reported", hi: "साफ़ सड़क", delta: -4 },
 };
 
 let currentBriefing = null;
+let currentRoute = null;
+let cachedReports = [];
 let selectedProfile = "car";
 let selectedLang = "en";
 
@@ -120,6 +142,16 @@ function bandShort(score) {
   if (score >= 65) return "High";
   if (score >= 35) return "Med";
   return "Low";
+}
+
+function haversineKm(lat1, lon1, lat2, lon2) {
+  const R = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLon = ((lon2 - lon1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
 function classifyFog(visM, humPct, tempC, pm25) {
@@ -150,26 +182,29 @@ function classifyFog(visM, humPct, tempC, pm25) {
   return { risk_score, fog_band, air_band, advice };
 }
 
-async function fetchDirectBriefing(cityQuery) {
+async function resolveCityCoords(cityQuery) {
   const key = cityQuery.trim().toLowerCase();
-  let lat, lon, city;
   if (CITY_COORDS[key]) {
-    [lat, lon, city] = CITY_COORDS[key];
-  } else {
-    const geoRes = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cityQuery)}&count=1&language=en`);
-    const geo = await geoRes.json();
-    if (!geo.results?.length) throw new Error(`City not found: ${cityQuery}. Try Delhi, Lucknow, or Chandigarh.`);
-    lat = geo.results[0].latitude;
-    lon = geo.results[0].longitude;
-    city = geo.results[0].name;
+    const [lat, lon, city] = CITY_COORDS[key];
+    return { lat, lon, city };
   }
+  const geoRes = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cityQuery)}&count=1&language=en`);
+  const geo = await geoRes.json();
+  if (!geo.results?.length) throw new Error(`City not found: ${cityQuery}. Try Delhi, Lucknow, or Chandigarh.`);
+  return { lat: geo.results[0].latitude, lon: geo.results[0].longitude, city: geo.results[0].name };
+}
 
+async function fetchPointConditions(lat, lon) {
   const [wRes, aRes] = await Promise.all([
     fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,visibility,wind_speed_10m&hourly=temperature_2m,relative_humidity_2m,visibility&forecast_days=1&timezone=Asia%2FKolkata`),
     fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&current=pm2_5,us_aqi&hourly=pm2_5&forecast_days=1&timezone=Asia%2FKolkata`),
   ]);
-  const weather = await wRes.json();
-  const aq = await aRes.json();
+  return { weather: await wRes.json(), aq: await aRes.json() };
+}
+
+async function fetchDirectBriefing(cityQuery) {
+  const { lat, lon, city } = await resolveCityCoords(cityQuery);
+  const { weather, aq } = await fetchPointConditions(lat, lon);
   const cw = weather.current || {};
   const ca = aq.current || {};
 
@@ -201,12 +236,22 @@ async function fetchDirectBriefing(cityQuery) {
   };
 }
 
+function getCommunityDelta(cityName) {
+  const key = (cityName || "").toLowerCase();
+  const cityReports = cachedReports.filter((r) => (r.city || "").toLowerCase() === key).slice(0, 3);
+  if (!cityReports.length) return { delta: 0, count: 0 };
+  const raw = cityReports.reduce((sum, r) => sum + (REPORT_LABELS[r.type]?.delta || 0), 0);
+  return { delta: Math.max(-6, Math.min(12, Math.round(raw / cityReports.length))), count: cityReports.length };
+}
+
 function updateDecisionBanner() {
   if (!currentBriefing) return;
   const c = currentBriefing.current;
   const bw = currentBriefing.best_window;
   const profile = PROFILE_CONFIG[selectedProfile];
-  const adjustedScore = Math.min(100, c.risk_score + profile.offset);
+  const comm = getCommunityDelta(currentBriefing.city);
+  const blendedRisk = Math.max(0, Math.min(100, c.risk_score + comm.delta));
+  const adjustedScore = Math.min(100, blendedRisk + profile.offset);
   const level = adjustedScore >= 65 ? "high" : adjustedScore >= 35 ? "warn" : "low";
 
   const card = $("decision-card");
@@ -233,6 +278,160 @@ function updateDecisionBanner() {
   }
 
   $("decision-reason").textContent = profile.tip[level][selectedLang];
+  $("risk-score").textContent = `${blendedRisk}/100`;
+
+  const noteEl = $("community-adjust-note");
+  if (comm.count > 0 && comm.delta !== 0) {
+    const sign = comm.delta > 0 ? `+${comm.delta}` : `${comm.delta}`;
+    noteEl.textContent = selectedLang === "hi"
+      ? `पूर्वानुमान ${c.risk_score} ${sign} समुदाय रिपोर्ट = ${blendedRisk}/100`
+      : `Forecast ${c.risk_score} ${sign} from ${comm.count} local report${comm.count === 1 ? "" : "s"} = ${blendedRisk}/100`;
+    noteEl.classList.remove("hidden");
+  } else {
+    noteEl.classList.add("hidden");
+  }
+}
+
+function buildLocalAdvisor() {
+  const c = currentBriefing.current;
+  const bw = currentBriefing.best_window;
+  const dur = currentRoute ? currentRoute.estimated_duration_min + currentRoute.fog_delay_min : 35;
+  const prof = PROFILE_CONFIG[selectedProfile].label[selectedLang];
+  if (selectedLang === "hi") {
+    return `${currentBriefing.city} में आपकी ~${dur} मिनट की ${prof} यात्रा के लिए ${bw.time} IST सबसे संतुलित समय है। अभी दृश्यता ${c.visibility_m} मीटर, PM2.5 ${c.pm25} µg/m³ और तापमान ${c.temp_c}°C है (जोखिम ${c.risk_score}/100); इस खिड़की तक रुकने से देरी और प्रदूषण जोखिम कम होगा।`;
+  }
+  return `For your ~${dur}-minute ${prof} commute in ${currentBriefing.city}, ${bw.time} IST offers the safest balance. Current visibility is ${c.visibility_m} m with PM2.5 at ${c.pm25} µg/m³ and ${c.temp_c}°C air (risk ${c.risk_score}/100); waiting for the lower-risk window cuts both exposure and fog delay.`;
+}
+
+async function loadAdvisor() {
+  if (!currentBriefing) return;
+  const c = currentBriefing.current;
+  const duration_min = currentRoute ? currentRoute.estimated_duration_min + currentRoute.fog_delay_min : 35;
+  $("advisor-factors").textContent = `Visibility ${c.visibility_m} m · PM2.5 ${c.pm25} µg/m³ · ${c.temp_c}°C · ~${duration_min} min`;
+  const base = getApiBase();
+  if (base) {
+    try {
+      const r = await fetch(`${base}/api/advisor`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          city: currentBriefing.city,
+          best_time: currentBriefing.best_window.time,
+          risk_score: c.risk_score,
+          visibility_m: c.visibility_m,
+          pm25: c.pm25,
+          temp_c: c.temp_c,
+          duration_min,
+          profile: PROFILE_CONFIG[selectedProfile].label.en,
+          lang: selectedLang,
+        }),
+      });
+      const data = await r.json();
+      if (data && data.explanation) {
+        $("advisor-text").textContent = data.explanation;
+        $("advisor-engine").textContent = data.engine.startsWith("amazon-bedrock")
+          ? "Amazon Bedrock"
+          : "Bilingual advisor (Bedrock-ready fallback)";
+        return;
+      }
+    } catch {
+      // Fallback below
+    }
+  }
+  $("advisor-text").textContent = buildLocalAdvisor();
+  $("advisor-engine").textContent = "Bilingual advisor (Bedrock-ready fallback)";
+}
+
+function renderRoute(route) {
+  currentRoute = route;
+  $("route-meta").textContent = `${route.distance_km} km · ~${route.estimated_duration_min} min (+${route.fog_delay_min} min fog buffer)`;
+  const worst = route.worst_segment;
+  $("route-status").textContent = `Most hazardous stretch: ${worst.label} (risk ${worst.risk_score}/100, ${worst.fog_band}, visibility ${worst.visibility_m} m).`;
+
+  const wrap = $("route-segments");
+  wrap.innerHTML = "";
+  wrap.classList.remove("hidden");
+  for (const seg of route.segments) {
+    const isWorst = seg.label === worst.label && worst.risk_score >= 35;
+    const card = document.createElement("div");
+    card.className = `segment-card ${isWorst ? "worst" : ""}`.trim();
+
+    const head = document.createElement("div");
+    head.className = "segment-head";
+    const title = document.createElement("span");
+    title.className = "segment-title";
+    title.textContent = seg.label;
+    const pill = document.createElement("span");
+    pill.className = `pill ${riskClass(seg.risk_score)}`.trim();
+    pill.textContent = seg.fog_band;
+    head.append(title, pill);
+
+    const score = document.createElement("div");
+    score.className = "segment-score";
+    score.textContent = `${seg.risk_score}/100`;
+
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    meta.textContent = `Vis ${seg.visibility_m} m · PM2.5 ${seg.pm25} µg/m³ · ${seg.temp_c}°C`;
+
+    card.append(head, score, meta);
+    wrap.appendChild(card);
+  }
+  loadAdvisor();
+}
+
+async function loadRoute(origin, destination) {
+  $("route-status").textContent = `Checking fog along ${origin} → ${destination}…`;
+  try {
+    const base = getApiBase();
+    if (base) {
+      try {
+        const r = await fetch(`${base}/api/route?origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}`);
+        const j = await r.json();
+        if (j && Array.isArray(j.segments) && j.worst_segment) {
+          renderRoute(j);
+          return;
+        }
+      } catch {
+        // Fallback below
+      }
+    }
+    const o = await resolveCityCoords(origin);
+    const d = await resolveCityCoords(destination);
+    const midLat = (o.lat + d.lat) / 2;
+    const midLon = (o.lon + d.lon) / 2;
+    const distance_km = Number(haversineKm(o.lat, o.lon, d.lat, d.lon).toFixed(1));
+    const estimated_duration_min = Math.max(12, Math.round((distance_km / 38) * 60));
+
+    const pts = [
+      { label: o.city, lat: o.lat, lon: o.lon },
+      { label: `${o.city}–${d.city} midpoint`, lat: midLat, lon: midLon },
+      { label: d.city, lat: d.lat, lon: d.lon },
+    ];
+    const results = await Promise.all(pts.map((p) => fetchPointConditions(p.lat, p.lon)));
+    const segments = pts.map((p, i) => {
+      const cw = results[i].weather.current || {};
+      const ca = results[i].aq.current || {};
+      const vis_m = Number(cw.visibility ?? 10000);
+      const hum = Number(cw.relative_humidity_2m ?? 0);
+      const temp_c = Number(cw.temperature_2m ?? 0);
+      const pm25 = Number(ca.pm2_5 ?? 0);
+      const cls = classifyFog(vis_m, hum, temp_c, pm25);
+      return {
+        label: p.label,
+        visibility_m: Math.round(vis_m),
+        temp_c: Number(temp_c.toFixed(1)),
+        pm25: Number(pm25.toFixed(1)),
+        risk_score: cls.risk_score,
+        fog_band: cls.fog_band,
+      };
+    });
+    const worst_segment = segments.reduce((a, b) => (b.risk_score > a.risk_score ? b : a), segments[0]);
+    const fog_delay_min = worst_segment.risk_score >= 65 ? 20 : worst_segment.risk_score >= 35 ? 10 : 0;
+    renderRoute({ origin: o.city, destination: d.city, distance_km, estimated_duration_min, fog_delay_min, worst_segment, segments });
+  } catch (err) {
+    $("route-status").textContent = `Unable to check route. ${err.message}`;
+  }
 }
 
 function renderBriefing(data) {
@@ -293,8 +492,9 @@ function renderBriefing(data) {
     btn.setAttribute("aria-pressed", String(match));
   });
 
+  loadReports();
   updateDecisionBanner();
-  renderReports();
+  loadAdvisor();
 }
 
 async function loadBriefing(city) {
@@ -310,7 +510,7 @@ async function loadBriefing(city) {
           data = json;
         }
       } catch {
-        // Fall back to direct Open-Meteo if Lambda endpoint is unreachable
+        // Fallback below
       }
     }
     if (!data) data = await fetchDirectBriefing(city);
@@ -338,7 +538,8 @@ function renderAlerts(alerts) {
     title.textContent = `${a.city} · ${a.leave_time} IST`;
     const body = document.createElement("div");
     body.className = "meta";
-    body.textContent = `Trigger risk ≥ ${a.threshold_risk} · ${a.note}`;
+    const contactText = a.contact ? ` · Notify ${a.contact}` : "";
+    body.textContent = `Trigger risk ≥ ${a.threshold_risk} · ${a.note}${contactText}`;
     li.append(title, body);
     list.appendChild(li);
   }
@@ -355,30 +556,25 @@ async function loadAlerts() {
         return;
       }
     } catch {
-      // Fall back to device storage
+      // Fallback below
     }
   }
   renderAlerts(JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"));
 }
 
-/* Community fog reports (local device persistence) */
-function getReports() {
+function getLocalReports() {
   return JSON.parse(localStorage.getItem(REPORTS_KEY) || "[]");
 }
 
-function renderReports() {
+function renderReports(items) {
+  cachedReports = items;
   const activeCity = (currentBriefing?.city || $("city-input").value || "New Delhi").toLowerCase();
-  const reports = getReports().filter((r) => r.city.toLowerCase() === activeCity);
-  $("report-count").textContent = reports.length === 1
-    ? "1 local report today"
-    : `${reports.length} local reports today`;
+  const reports = items.filter((r) => (r.city || "").toLowerCase() === activeCity);
+  $("report-count").textContent = reports.length === 1 ? "1 report today" : `${reports.length} reports today`;
 
   const list = $("reports-list");
   list.innerHTML = "";
-  if (!reports.length) {
-    return;
-  }
-  for (const r of reports.slice(0, 4)) {
+  for (const r of reports.slice(0, 5)) {
     const li = document.createElement("li");
     li.className = "alert-item";
     const title = document.createElement("strong");
@@ -389,21 +585,58 @@ function renderReports() {
     li.append(title, body);
     list.appendChild(li);
   }
+  updateDecisionBanner();
+}
+
+async function loadReports() {
+  const city = currentBriefing?.city || $("city-input").value || "New Delhi";
+  const base = getApiBase();
+  if (base) {
+    try {
+      const r = await fetch(`${base}/api/reports?city=${encodeURIComponent(city)}`);
+      const d = await r.json();
+      if (Array.isArray(d.reports)) {
+        const merged = [...d.reports, ...getLocalReports().filter((x) => !x.alert_id)].slice(0, 30);
+        renderReports(merged);
+        return;
+      }
+    } catch {
+      // Fallback below
+    }
+  }
+  renderReports(getLocalReports());
 }
 
 document.querySelectorAll(".report-btn").forEach((btn) => {
-  btn.addEventListener("click", () => {
+  btn.addEventListener("click", async () => {
     const city = currentBriefing?.city || $("city-input").value.trim() || "New Delhi";
     const time = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
     const entry = { city, type: btn.dataset.report, time };
-    const items = [entry, ...getReports()].slice(0, 20);
+    const base = getApiBase();
+    let synced = false;
+    if (base) {
+      try {
+        const r = await fetch(`${base}/api/reports`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(entry),
+        });
+        const d = await r.json();
+        if (d && d.report) synced = true;
+      } catch {
+        // Fallback below
+      }
+    }
+    const items = [entry, ...getLocalReports()].slice(0, 25);
     localStorage.setItem(REPORTS_KEY, JSON.stringify(items));
-    $("report-msg").textContent = `Thanks — your visibility report for ${city} was logged on this device.`;
-    renderReports();
+    $("report-msg").textContent = synced
+      ? `Thanks — report for ${city} saved and blended into live risk.`
+      : `Thanks — report for ${city} logged on this device and blended into live risk.`;
+    loadReports();
   });
 });
 
-/* Snowfall particle canvas (honors prefers-reduced-motion) */
+/* Snowfall particle canvas */
 let snowEnabled = !prefersReducedMotion.matches;
 let snowRaf = null;
 const canvas = $("snow-canvas");
@@ -452,19 +685,14 @@ function syncSnowButton() {
 resizeSnow();
 syncSnowButton();
 window.addEventListener("resize", resizeSnow);
-if (snowEnabled) {
-  snowRaf = requestAnimationFrame(tickSnow);
-}
+if (snowEnabled) snowRaf = requestAnimationFrame(tickSnow);
 
 $("snow-toggle").addEventListener("click", () => {
   snowEnabled = !snowEnabled;
   syncSnowButton();
-  if (snowEnabled && !snowRaf) {
-    snowRaf = requestAnimationFrame(tickSnow);
-  }
+  if (snowEnabled && !snowRaf) snowRaf = requestAnimationFrame(tickSnow);
 });
 
-/* Scroll-linked Santa sleigh flight (only when motion is allowed) */
 const sleigh = $("santa-sleigh");
 let autoT = 0;
 let sleighRaf = null;
@@ -489,10 +717,7 @@ prefersReducedMotion.addEventListener("change", (event) => {
     snowEnabled = false;
     syncSnowButton();
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    if (sleighRaf) {
-      cancelAnimationFrame(sleighRaf);
-      sleighRaf = null;
-    }
+    if (sleighRaf) { cancelAnimationFrame(sleighRaf); sleighRaf = null; }
     sleigh.style.transform = "translate3d(45vw, 0, 0)";
   } else if (!sleighRaf) {
     updateSleigh();
@@ -511,6 +736,21 @@ document.querySelectorAll(".quick-cities button").forEach((btn) => {
   });
 });
 
+$("route-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const origin = $("route-origin").value.trim() || "Delhi";
+  const dest = $("route-dest").value.trim() || "Noida";
+  loadRoute(origin, dest);
+});
+
+document.querySelectorAll(".route-presets button").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    $("route-origin").value = btn.dataset.origin;
+    $("route-dest").value = btn.dataset.dest;
+    loadRoute(btn.dataset.origin, btn.dataset.dest);
+  });
+});
+
 document.querySelectorAll(".profile-chips button").forEach((btn) => {
   btn.addEventListener("click", () => {
     selectedProfile = btn.dataset.profile;
@@ -518,6 +758,7 @@ document.querySelectorAll(".profile-chips button").forEach((btn) => {
       b.setAttribute("aria-pressed", String(b === btn));
     });
     updateDecisionBanner();
+    loadAdvisor();
   });
 });
 
@@ -528,15 +769,18 @@ document.querySelectorAll(".lang-toggle button").forEach((btn) => {
       b.setAttribute("aria-pressed", String(b === btn));
     });
     updateDecisionBanner();
-    renderReports();
+    renderReports(cachedReports);
+    loadAdvisor();
   });
 });
+
+$("refresh-advisor").addEventListener("click", () => loadAdvisor());
 
 $("copy-briefing").addEventListener("click", async () => {
   if (!currentBriefing) return;
   const c = currentBriefing.current;
   const headline = $("decision-headline").textContent;
-  const text = `FogSafe Morning Briefing — ${currentBriefing.city}\nDecision: ${headline}\nRisk: ${c.risk_score}/100 (${c.fog_band})\nVisibility: ${c.visibility_m} m | Temp: ${c.temp_c}°C | PM2.5: ${c.pm25} µg/m³ (${c.air_band})\nBest departure window: ${currentBriefing.best_window.time} IST\nAdvice: ${$("decision-reason").textContent}`;
+  const text = `FogSafe Morning Briefing — ${currentBriefing.city}\nDecision: ${headline}\nRisk: ${c.risk_score}/100 (${c.fog_band})\nVisibility: ${c.visibility_m} m | Temp: ${c.temp_c}°C | PM2.5: ${c.pm25} µg/m³ (${c.air_band})\nBest departure window: ${currentBriefing.best_window.time} IST\nAdvisor: ${$("advisor-text").textContent}`;
   try {
     await navigator.clipboard.writeText(text);
     $("copy-briefing").textContent = "Copied briefing";
@@ -554,6 +798,7 @@ $("alert-form").addEventListener("submit", async (e) => {
     city: currentBriefing?.city || $("city-input").value.trim() || "Delhi",
     leave_time: $("alert-time").value,
     threshold_risk: Number($("alert-threshold").value),
+    contact: $("alert-contact").value.trim(),
     note: $("alert-note").value.trim(),
   };
   const base = getApiBase();
@@ -562,12 +807,14 @@ $("alert-form").addEventListener("submit", async (e) => {
       const r = await fetch(`${base}/api/alerts`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
       const d = await r.json();
       if (d && d.alert) {
-        $("alert-msg").textContent = "Alert saved to AWS Lambda and synced.";
+        $("alert-msg").textContent = d.alert.sns_notified
+          ? "Alert saved to AWS Lambda and confirmation sent via SNS."
+          : "Alert saved to AWS Lambda and synced.";
         loadAlerts();
         return;
       }
     } catch {
-      // Fall back to device storage
+      // Fallback below
     }
   }
   const items = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
@@ -586,3 +833,4 @@ $("save-api").addEventListener("click", () => {
 
 loadBriefing("Delhi");
 loadAlerts();
+loadRoute("Delhi", "Noida");

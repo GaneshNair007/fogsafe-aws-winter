@@ -1,12 +1,12 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 Description: >
-  FogSafe — Cold-morning fog, visibility, and air-quality commute planner
+  FogSafe — Cold-morning fog, visibility, route risk, and air-quality commute planner
   built for WeMakeDevs Winter Hacks (AWS Builder Center, Dec 17-20, 2026).
 
 Globals:
   Function:
-    Timeout: 12
+    Timeout: 15
     MemorySize: 256
     Runtime: python3.12
 
@@ -22,6 +22,12 @@ Resources:
       KeySchema:
         - AttributeName: alert_id
           KeyType: HASH
+
+  FogSafeAlertsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: fogsafe-commute-notifications
+      DisplayName: FogSafe Commute Safety Alerts
 
   FogSafeApi:
     Type: AWS::Serverless::HttpApi
@@ -41,13 +47,22 @@ Resources:
     Properties:
       CodeUri: backend/
       Handler: lambda_function.lambda_handler
-      Description: Computes live winter fog risk, visibility bands, safe departure windows, and stores alerts in DynamoDB.
+      Description: Computes live winter fog risk, route stretch safety, bilingual Bedrock commute advice, community reports, and proactive SNS alerts.
       Environment:
         Variables:
           ALERTS_TABLE: !Ref FogSafeAlertsTable
+          ALERTS_TOPIC_ARN: !Ref FogSafeAlertsTopic
+          BEDROCK_MODEL_ID: ""
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref FogSafeAlertsTable
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt FogSafeAlertsTopic.TopicName
+        - Statement:
+            - Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+              Resource: "*"
       Events:
         HealthCheck:
           Type: HttpApi
@@ -61,6 +76,18 @@ Resources:
             ApiId: !Ref FogSafeApi
             Path: /api/briefing
             Method: GET
+        RouteBriefing:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref FogSafeApi
+            Path: /api/route
+            Method: GET
+        Advisor:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref FogSafeApi
+            Path: /api/advisor
+            Method: POST
         SaveAlert:
           Type: HttpApi
           Properties:
@@ -73,11 +100,31 @@ Resources:
             ApiId: !Ref FogSafeApi
             Path: /api/alerts
             Method: GET
+        SaveReport:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref FogSafeApi
+            Path: /api/reports
+            Method: POST
+        ListReports:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref FogSafeApi
+            Path: /api/reports
+            Method: GET
+        MorningMonitorSchedule:
+          Type: Schedule
+          Properties:
+            Schedule: rate(1 hour)
+            Description: Checks saved commutes and publishes proactive fog warnings to SNS when risk exceeds threshold.
 
 Outputs:
   ApiBaseUrl:
     Description: HTTP API endpoint URL for the FogSafe frontend
     Value: !Sub "https://${FogSafeApi}.execute-api.${AWS::Region}.amazonaws.com"
   AlertsTableName:
-    Description: DynamoDB table storing saved winter commute alerts
+    Description: DynamoDB table storing saved winter commute alerts and reports
     Value: !Ref FogSafeAlertsTable
+  AlertsTopicArn:
+    Description: SNS topic ARN for proactive commute notifications
+    Value: !Ref FogSafeAlertsTopic

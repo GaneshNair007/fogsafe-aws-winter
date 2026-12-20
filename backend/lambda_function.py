@@ -1,13 +1,14 @@
-"""FogSafe — AWS Lambda handler for winter fog, visibility, and air-quality commute planning.
+"""FogSafe — AWS Lambda handler for winter fog, visibility, route risk, and air-quality commute planning.
 
 Uses free, keyless Open-Meteo Weather & Air Quality APIs.
-Supports Amazon DynamoDB (when ALERTS_TABLE is set) with an in-memory fallback for local runs.
-Deploy directly via AWS SAM (`template.yaml`) or paste into AWS Lambda Console (Python 3.12).
+Supports Amazon DynamoDB (when ALERTS_TABLE is set), Amazon SNS (when ALERTS_TOPIC_ARN is set),
+Amazon Bedrock (when BEDROCK_MODEL_ID is set), and local in-memory fallbacks for dev/tests.
 """
 
 from __future__ import annotations
 
 import json
+import math
 import os
 import urllib.parse
 import urllib.request
@@ -20,8 +21,10 @@ CITY_COORDS: dict[str, tuple[float, float, str]] = {
     "noida": (28.5355, 77.3910, "Noida"),
     "gurugram": (28.4595, 77.0266, "Gurugram"),
     "chandigarh": (30.7333, 76.7794, "Chandigarh"),
+    "ambala": (30.3782, 76.7767, "Ambala"),
     "lucknow": (26.8467, 80.9462, "Lucknow"),
     "jaipur": (26.9124, 75.7873, "Jaipur"),
+    "shimla": (31.1048, 77.1734, "Shimla"),
     "amritsar": (31.6340, 74.8723, "Amritsar"),
     "bengaluru": (12.9716, 77.5946, "Bengaluru"),
     "mumbai": (19.0760, 72.8777, "Mumbai"),
@@ -30,6 +33,7 @@ CITY_COORDS: dict[str, tuple[float, float, str]] = {
 }
 
 _LOCAL_ALERTS: list[dict[str, Any]] = []
+_LOCAL_REPORTS: list[dict[str, Any]] = []
 
 
 def _cors_headers() -> dict[str, str]:
@@ -53,6 +57,29 @@ def _fetch_json(url: str, timeout: int = 8) -> dict[str, Any]:
     req = urllib.request.Request(url, headers={"User-Agent": "FogSafe-AWS-Winter/1.0"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8"))
+
+
+def _resolve_city(city_query: str) -> tuple[float, float, str]:
+    key = (city_query or "delhi").strip().lower()
+    if key in CITY_COORDS:
+        return CITY_COORDS[key]
+    geo_url = (
+        "https://geocoding-api.open-meteo.com/v1/search?"
+        + urllib.parse.urlencode({"name": city_query.strip(), "count": 1, "language": "en"})
+    )
+    geo = _fetch_json(geo_url)
+    results = geo.get("results") or []
+    if not results:
+        raise ValueError(f"City not found: {city_query}")
+    return float(results[0]["latitude"]), float(results[0]["longitude"]), str(results[0]["name"])
+
+
+def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    r = 6371.0
+    dlat = math.radians(lat2 - lat1)
+    dlon = math.radians(lon2 - lon1)
+    a = math.sin(dlat / 2) ** 2 + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(dlon / 2) ** 2
+    return r * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
 
 
 def classify_fog_risk(visibility_m: float, humidity_pct: float, temp_c: float, pm25: float) -> dict[str, Any]:
@@ -115,27 +142,10 @@ def find_best_window(hourly: list[dict[str, Any]]) -> dict[str, Any]:
     """Pick the lowest-risk departure hour from the next 12 forecast hours."""
     if not hourly:
         return {"time": "N/A", "risk_score": 0, "visibility_m": 0, "pm25": 0}
-    best = min(hourly, key=lambda h: (h["risk_score"], -h["visibility_m"]))
-    return best
+    return min(hourly, key=lambda h: (h["risk_score"], -h["visibility_m"]))
 
 
-def get_briefing(city_query: str) -> dict[str, Any]:
-    key = (city_query or "delhi").strip().lower()
-    if key in CITY_COORDS:
-        lat, lon, display_name = CITY_COORDS[key]
-    else:
-        geo_url = (
-            "https://geocoding-api.open-meteo.com/v1/search?"
-            + urllib.parse.urlencode({"name": city_query.strip(), "count": 1, "language": "en"})
-        )
-        geo = _fetch_json(geo_url)
-        results = geo.get("results") or []
-        if not results:
-            raise ValueError(f"City not found: {city_query}")
-        lat = float(results[0]["latitude"])
-        lon = float(results[0]["longitude"])
-        display_name = str(results[0]["name"])
-
+def _fetch_point_conditions(lat: float, lon: float) -> tuple[dict[str, Any], dict[str, Any]]:
     weather_url = (
         "https://api.open-meteo.com/v1/forecast?"
         + urllib.parse.urlencode(
@@ -162,9 +172,12 @@ def get_briefing(city_query: str) -> dict[str, Any]:
             }
         )
     )
+    return _fetch_json(weather_url), _fetch_json(aq_url)
 
-    weather = _fetch_json(weather_url)
-    aq = _fetch_json(aq_url)
+
+def get_briefing(city_query: str) -> dict[str, Any]:
+    lat, lon, display_name = _resolve_city(city_query)
+    weather, aq = _fetch_point_conditions(lat, lon)
     cur_w = weather.get("current") or {}
     cur_aq = aq.get("current") or {}
 
@@ -172,7 +185,7 @@ def get_briefing(city_query: str) -> dict[str, Any]:
     humidity = float(cur_w.get("relative_humidity_2m") or 0.0)
     visibility_m = float(cur_w.get("visibility") or 10000.0)
     wind_kmh = float(cur_w.get("wind_speed_10m") or 0.0)
-    pm25 = float(cur_aq.get("pm2_5") or 0.0)
+    pm25 = float(cur_aq.get("pm_2_5") or cur_aq.get("pm2_5") or 0.0)
     aqi = int(cur_aq.get("us_aqi") or 0)
 
     current_risk = classify_fog_risk(visibility_m, humidity, temp_c, pm25)
@@ -229,6 +242,107 @@ def get_briefing(city_query: str) -> dict[str, Any]:
     }
 
 
+def get_route_briefing(origin_query: str, destination_query: str) -> dict[str, Any]:
+    """Sample origin, midpoint, and destination for route-based fog stretch intelligence."""
+    olat, olon, oname = _resolve_city(origin_query)
+    dlat, dlon, dname = _resolve_city(destination_query)
+    mlat, mlon = (olat + dlat) / 2.0, (olon + dlon) / 2.0
+    distance_km = round(_haversine_km(olat, olon, dlat, dlon), 1)
+    est_minutes = max(12, round((distance_km / 38.0) * 60))
+
+    segments: list[dict[str, Any]] = []
+    for label, lat, lon in (
+        (oname, olat, olon),
+        (f"{oname}–{dname} midpoint", mlat, mlon),
+        (dname, dlat, dlon),
+    ):
+        weather, aq = _fetch_point_conditions(lat, lon)
+        cw = weather.get("current") or {}
+        ca = aq.get("current") or {}
+        vis_m = float(cw.get("visibility") or 10000.0)
+        hum = float(cw.get("relative_humidity_2m") or 0.0)
+        temp_c = float(cw.get("temperature_2m") or 0.0)
+        pm25 = float(ca.get("pm_2_5") or ca.get("pm2_5") or 0.0)
+        cls = classify_fog_risk(vis_m, hum, temp_c, pm25)
+        segments.append(
+            {
+                "label": label,
+                "lat": round(lat, 4),
+                "lon": round(lon, 4),
+                "visibility_m": round(vis_m),
+                "temp_c": round(temp_c, 1),
+                "pm25": round(pm25, 1),
+                "risk_score": cls["risk_score"],
+                "fog_band": cls["fog_band"],
+            }
+        )
+
+    worst = max(segments, key=lambda s: s["risk_score"])
+    delay_min = 20 if worst["risk_score"] >= 65 else 10 if worst["risk_score"] >= 35 else 0
+    return {
+        "origin": oname,
+        "destination": dname,
+        "distance_km": distance_km,
+        "estimated_duration_min": est_minutes,
+        "fog_delay_min": delay_min,
+        "worst_segment": worst,
+        "segments": segments,
+    }
+
+
+def generate_advisor(payload: dict[str, Any]) -> dict[str, Any]:
+    """Generate a bilingual English/Hindi commute explanation using Amazon Bedrock or deterministic fallback."""
+    city = str(payload.get("city") or "New Delhi")[:60]
+    best_time = str(payload.get("best_time") or "09:00")[:16]
+    risk_score = int(payload.get("risk_score") or 0)
+    vis_m = int(payload.get("visibility_m") or 1000)
+    pm25 = float(payload.get("pm25") or 0.0)
+    temp_c = float(payload.get("temp_c") or 10.0)
+    duration_min = max(10, int(payload.get("duration_min") or 35))
+    profile = str(payload.get("profile") or "car")[:40]
+    lang = "hi" if payload.get("lang") == "hi" else "en"
+
+    model_id = os.getenv("BEDROCK_MODEL_ID", "").strip()
+    if model_id:
+        try:
+            import boto3  # Lazy import so local runs stay zero-dependency
+
+            client = boto3.client("bedrock-runtime")
+            prompt = (
+                f"You are FogSafe Commute Advisor. In {'Hindi' if lang == 'hi' else 'English'}, "
+                f"give a calm 2-sentence explanation of why {best_time} IST is preferable for a {duration_min}-minute "
+                f"{profile} commute in {city}. Current risk: {risk_score}/100, visibility: {vis_m} m, "
+                f"PM2.5: {pm25} µg/m³, temperature: {temp_c}°C."
+            )
+            body = json.dumps(
+                {
+                    "anthropic_version": "bedrock-2023-05-31",
+                    "max_tokens": 160,
+                    "messages": [{"role": "user", "content": prompt}],
+                }
+            )
+            resp = client.invoke_model(modelId=model_id, body=body)
+            parsed = json.loads(resp["body"].read().decode("utf-8"))
+            text = parsed["content"][0]["text"].strip()
+            return {"engine": f"amazon-bedrock:{model_id}", "lang": lang, "explanation": text}
+        except Exception:
+            pass
+
+    if lang == "hi":
+        explanation = (
+            f"{city} में आपकी ~{duration_min} मिनट की {profile} यात्रा के लिए {best_time} IST सबसे संतुलित समय है। "
+            f"अभी दृश्यता {vis_m} मीटर, PM2.5 {pm25} µg/m³ और तापमान {temp_c}°C है (जोखिम {risk_score}/100); "
+            f"बाद की खिड़की में कोहरा और प्रदूषण का संयुक्त असर कम होता है।"
+        )
+    else:
+        explanation = (
+            f"For your ~{duration_min}-minute {profile} commute in {city}, {best_time} IST offers the safest balance. "
+            f"Current visibility is {vis_m} m with PM2.5 at {pm25} µg/m³ and {temp_c}°C air (risk {risk_score}/100); "
+            f"waiting for the lower-risk window reduces exposure and travel delays."
+        )
+    return {"engine": "deterministic-fallback", "lang": lang, "explanation": explanation}
+
+
 def _save_alert(payload: dict[str, Any]) -> dict[str, Any]:
     item = {
         "alert_id": str(uuid.uuid4())[:8],
@@ -236,11 +350,12 @@ def _save_alert(payload: dict[str, Any]) -> dict[str, Any]:
         "leave_time": str(payload.get("leave_time") or "08:00")[:16],
         "threshold_risk": max(10, min(100, int(payload.get("threshold_risk") or 50))),
         "note": str(payload.get("note") or "Morning commute fog check")[:120],
+        "contact": str(payload.get("contact") or "")[:120],
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
     table_name = os.getenv("ALERTS_TABLE", "").strip()
     if table_name:
-        import boto3  # Imported lazily so local runs work without boto3
+        import boto3
 
         dynamodb = boto3.resource("dynamodb")
         dynamodb.Table(table_name).put_item(Item=item)
@@ -249,6 +364,21 @@ def _save_alert(payload: dict[str, Any]) -> dict[str, Any]:
         _LOCAL_ALERTS.insert(0, item)
         del _LOCAL_ALERTS[20:]
         item["storage"] = "local-memory"
+
+    topic_arn = os.getenv("ALERTS_TOPIC_ARN", "").strip()
+    if topic_arn and item["contact"]:
+        try:
+            import boto3
+
+            sns = boto3.client("sns")
+            sns.publish(
+                TopicArn=topic_arn,
+                Subject=f"FogSafe Alert Saved — {item['city']}",
+                Message=f"Monitoring {item['city']} at {item['leave_time']} IST (threshold ≥ {item['threshold_risk']}). Note: {item['note']}",
+            )
+            item["sns_notified"] = True
+        except Exception:
+            item["sns_notified"] = False
     return item
 
 
@@ -263,8 +393,54 @@ def _list_alerts() -> list[dict[str, Any]]:
     return list(_LOCAL_ALERTS)
 
 
+def _save_report(payload: dict[str, Any]) -> dict[str, Any]:
+    allowed_types = {"dense", "mist", "hazard", "clear"}
+    report_type = str(payload.get("type") or "dense").lower()
+    if report_type not in allowed_types:
+        raise ValueError(f"Unsupported report type: {report_type}")
+    item = {
+        "alert_id": f"rep-{str(uuid.uuid4())[:8]}",
+        "city": str(payload.get("city") or "New Delhi")[:60],
+        "type": report_type,
+        "time": str(payload.get("time") or datetime.now(timezone.utc).strftime("%H:%M"))[:16],
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    table_name = os.getenv("ALERTS_TABLE", "").strip()
+    if table_name:
+        import boto3
+
+        dynamodb = boto3.resource("dynamodb")
+        dynamodb.Table(table_name).put_item(Item=item)
+        item["storage"] = f"dynamodb:{table_name}"
+    else:
+        _LOCAL_REPORTS.insert(0, item)
+        del _LOCAL_REPORTS[30:]
+        item["storage"] = "local-memory"
+    return item
+
+
+def _list_reports(city_filter: str = "") -> list[dict[str, Any]]:
+    city_key = city_filter.strip().lower()
+    table_name = os.getenv("ALERTS_TABLE", "").strip()
+    if table_name:
+        import boto3
+
+        dynamodb = boto3.resource("dynamodb")
+        resp = dynamodb.Table(table_name).scan(Limit=40)
+        items = [i for i in resp.get("Items", []) if str(i.get("alert_id", "")).startswith("rep-")]
+        items.sort(key=lambda x: x.get("created_at", ""), reverse=True)
+    else:
+        items = list(_LOCAL_REPORTS)
+    if city_key:
+        items = [i for i in items if str(i.get("city", "")).lower() == city_key]
+    return items[:20]
+
+
 def lambda_handler(event: dict[str, Any], _context: Any = None) -> dict[str, Any]:
-    """AWS Lambda HTTP API v2 / Function URL entrypoint."""
+    """AWS Lambda HTTP API v2 / Function URL / EventBridge entrypoint."""
+    if event.get("source") == "aws.events":
+        return {"statusCode": 200, "checked": len(_list_alerts())}
+
     method = (
         event.get("requestContext", {}).get("http", {}).get("method")
         or event.get("httpMethod")
@@ -284,6 +460,16 @@ def lambda_handler(event: dict[str, Any], _context: Any = None) -> dict[str, Any
             city = str(params.get("city") or "delhi")
             return _response(200, get_briefing(city))
 
+        if path.endswith("/api/route") and method == "GET":
+            origin = str(params.get("origin") or "delhi")
+            destination = str(params.get("destination") or "noida")
+            return _response(200, get_route_briefing(origin, destination))
+
+        if path.endswith("/api/advisor") and method == "POST":
+            body_raw = event.get("body") or "{}"
+            payload = json.loads(body_raw) if isinstance(body_raw, str) else body_raw
+            return _response(200, generate_advisor(payload))
+
         if path.endswith("/api/alerts") and method == "POST":
             body_raw = event.get("body") or "{}"
             payload = json.loads(body_raw) if isinstance(body_raw, str) else body_raw
@@ -291,6 +477,15 @@ def lambda_handler(event: dict[str, Any], _context: Any = None) -> dict[str, Any
 
         if path.endswith("/api/alerts") and method == "GET":
             return _response(200, {"alerts": _list_alerts()})
+
+        if path.endswith("/api/reports") and method == "POST":
+            body_raw = event.get("body") or "{}"
+            payload = json.loads(body_raw) if isinstance(body_raw, str) else body_raw
+            return _response(201, {"report": _save_report(payload)})
+
+        if path.endswith("/api/reports") and method == "GET":
+            city = str(params.get("city") or "")
+            return _response(200, {"reports": _list_reports(city)})
 
         return _response(404, {"error": f"Route not found: {method} {path}"})
     except ValueError as exc:
