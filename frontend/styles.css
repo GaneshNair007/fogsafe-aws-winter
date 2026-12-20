@@ -1,14 +1,14 @@
 :root {
   color-scheme: dark;
-  --pine: #0b1c15;
-  --pine-2: #122b21;
-  --cream: #f7f1e3;
-  --muted: #c2b8a3;
-  --gold: #e9be63;
-  --berry: #c93b4b;
-  --evergreen: #38a87e;
-  --line: rgba(233, 190, 99, 0.24);
-  --card: rgba(15, 36, 27, 0.86);
+  --pine: #091812;
+  --cream: #fff8ec;
+  --muted: #d2c8b4;
+  --gold: #ffd77a;
+  --gold-deep: #d99f3c;
+  --berry: #e03a4b;
+  --evergreen: #38c793;
+  --line: rgba(255, 215, 122, 0.3);
+  --card: rgba(12, 34, 25, 0.82);
 }
 
 * { box-sizing: border-box; }
@@ -18,11 +18,28 @@ body {
   font-family: "Inter", system-ui, -apple-system, sans-serif;
   color: var(--cream);
   min-height: 100vh;
-  background:
-    radial-gradient(900px 420px at 15% -5%, rgba(233, 190, 99, 0.14), transparent 70%),
-    radial-gradient(800px 400px at 90% 10%, rgba(201, 59, 75, 0.16), transparent 65%),
-    linear-gradient(180deg, #0d2219 0%, #091712 52%, #07120e 100%);
+  background: linear-gradient(180deg, #071915 0%, #0b221a 48%, #05110d 100%);
   overflow-x: hidden;
+}
+
+/* Animated Northern Lights Aurora */
+.aurora {
+  position: fixed;
+  inset: -20%;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(45% 32% at 22% 18%, rgba(56, 199, 147, 0.28), transparent 70%),
+    radial-gradient(40% 28% at 78% 12%, rgba(255, 215, 122, 0.22), transparent 68%),
+    radial-gradient(38% 30% at 62% 28%, rgba(224, 58, 75, 0.22), transparent 72%);
+  filter: blur(42px);
+  animation: auroraDrift 14s ease-in-out infinite alternate;
+}
+
+@keyframes auroraDrift {
+  0% { transform: translate3d(-3%, -2%, 0) scale(1); }
+  50% { transform: translate3d(3%, 2%, 0) scale(1.06); }
+  100% { transform: translate3d(-2%, 3%, 0) scale(1.02); }
 }
 
 #snow-canvas {
@@ -31,16 +48,16 @@ body {
   width: 100%;
   height: 100%;
   pointer-events: none;
-  z-index: 1;
+  z-index: 2;
 }
 
-/* Festive fairy-light garland at top */
+/* Twinkling fairy-light garland */
 .garland {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
-  height: 6px;
+  height: 7px;
   background: repeating-linear-gradient(
     90deg,
     var(--gold) 0 18px,
@@ -50,43 +67,65 @@ body {
     var(--evergreen) 68px 86px,
     transparent 86px 102px
   );
-  opacity: 0.9;
-  z-index: 20;
-  box-shadow: 0 2px 14px rgba(233, 190, 99, 0.45);
-  animation: twinkle 3.2s ease-in-out infinite alternate;
+  z-index: 25;
+  box-shadow: 0 2px 18px rgba(255, 215, 122, 0.6);
+  animation: twinkle 2.4s ease-in-out infinite alternate;
 }
 
 @keyframes twinkle {
-  from { filter: brightness(0.9); }
-  to { filter: brightness(1.3); }
+  from { filter: brightness(0.95); }
+  to { filter: brightness(1.35); }
 }
 
-/* Scroll-linked Santa sleigh track */
+/* Scroll-linked Santa sleigh */
 .sleigh-track {
   position: fixed;
   top: 22px;
   left: 0;
   right: 0;
-  height: 64px;
+  height: 74px;
   pointer-events: none;
-  z-index: 10;
+  z-index: 15;
   overflow: hidden;
 }
 
 .santa-sleigh {
   position: absolute;
-  left: -170px;
-  top: 4px;
+  left: -190px;
+  top: 6px;
   will-change: transform;
-  filter: drop-shadow(0 4px 12px rgba(233, 190, 99, 0.45));
+  filter: drop-shadow(0 0 14px rgba(255, 215, 122, 0.72));
 }
+
+.stardust {
+  position: absolute;
+  left: -65px;
+  top: 24px;
+  width: 82px;
+  height: 10px;
+  background: radial-gradient(circle, rgba(255, 215, 122, 0.9), transparent 72%);
+  filter: blur(4px);
+}
+
+/* Parallax pine skyline */
+.horizon {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 145px;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.92;
+}
+.horizon svg { width: 100%; height: 100%; display: block; }
 
 .container {
   position: relative;
-  z-index: 2;
-  max-width: 1040px;
+  z-index: 5;
+  max-width: 1060px;
   margin: 0 auto;
-  padding: 5.2rem 1.2rem 4.8rem;
+  padding: 5.4rem 1.2rem 7rem;
 }
 
 .hero {
@@ -97,45 +136,42 @@ body {
 .eyebrow {
   display: inline-block;
   font-family: "JetBrains Mono", monospace;
-  font-size: 0.72rem;
+  font-size: 0.74rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  padding: 0.36rem 0.85rem;
+  padding: 0.38rem 0.95rem;
   border-radius: 999px;
   border: 1px solid var(--line);
   color: var(--gold);
-  background: rgba(233, 190, 99, 0.08);
-  margin-bottom: 0.9rem;
+  background: rgba(255, 215, 122, 0.11);
+  margin-bottom: 1rem;
 }
 
 h1 {
   font-family: "Fraunces", Georgia, serif;
-  font-size: clamp(3rem, 8vw, 5.2rem);
+  font-size: clamp(3.2rem, 9vw, 5.8rem);
   font-weight: 700;
-  line-height: 0.96;
+  line-height: 0.95;
   letter-spacing: -0.04em;
   margin: 0;
+  text-shadow: 0 6px 32px rgba(255, 215, 122, 0.25);
 }
 
-h1 span {
-  color: var(--gold);
-  font-style: italic;
-}
+h1 span { color: var(--gold); font-style: italic; }
 
 .subtitle {
-  max-width: 620px;
-  margin: 0.9rem auto 1.6rem;
-  color: var(--muted);
-  font-size: 1.02rem;
+  max-width: 640px;
+  margin: 0.95rem auto 1.6rem;
+  color: var(--cream);
+  opacity: 0.92;
+  font-size: 1.05rem;
   line-height: 1.6;
 }
-
-.subtitle strong { color: var(--cream); }
 
 .search-row {
   display: flex;
   gap: 0.65rem;
-  max-width: 560px;
+  max-width: 580px;
   margin: 0 auto;
 }
 
@@ -147,29 +183,26 @@ input, button {
 
 input {
   width: 100%;
-  padding: 0.8rem 1rem;
-  background: rgba(8, 20, 15, 0.9);
+  padding: 0.85rem 1.05rem;
+  background: rgba(6, 18, 13, 0.94);
   color: var(--cream);
 }
 
-input:focus {
-  outline: 2px solid var(--gold);
-  outline-offset: 1px;
-}
+input:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
 
 button {
-  padding: 0.8rem 1.2rem;
-  background: linear-gradient(135deg, var(--gold), #d99f3c);
-  color: #161209;
+  padding: 0.85rem 1.25rem;
+  background: linear-gradient(135deg, var(--gold), var(--gold-deep));
+  color: #161005;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
-  transition: transform 0.16s ease, filter 0.16s ease;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
 }
 
 button:hover {
-  transform: translateY(-1px);
-  filter: brightness(1.06);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 22px rgba(255, 215, 122, 0.35);
 }
 
 .quick-cities {
@@ -177,27 +210,28 @@ button:hover {
   flex-wrap: wrap;
   justify-content: center;
   gap: 0.5rem;
-  margin-top: 0.9rem;
+  margin-top: 0.95rem;
 }
 
 .quick-cities button {
-  background: rgba(247, 241, 227, 0.06);
+  background: rgba(255, 248, 236, 0.09);
   color: var(--cream);
-  font-weight: 500;
+  font-weight: 600;
   font-size: 0.85rem;
-  padding: 0.4rem 0.82rem;
-  border-color: rgba(247, 241, 227, 0.16);
+  padding: 0.42rem 0.88rem;
+  border-color: rgba(255, 215, 122, 0.28);
 }
 
 .quick-cities button:hover {
-  background: rgba(201, 59, 75, 0.28);
+  background: rgba(224, 58, 75, 0.36);
   border-color: var(--berry);
+  box-shadow: none;
 }
 
 .status-bar {
   text-align: center;
   font-family: "JetBrains Mono", monospace;
-  font-size: 0.84rem;
+  font-size: 0.86rem;
   color: var(--gold);
   margin: 1.2rem 0;
 }
@@ -212,16 +246,16 @@ button:hover {
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 18px;
-  padding: 1.2rem 1.3rem;
-  backdrop-filter: blur(8px);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+  padding: 1.25rem 1.35rem;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.34);
   margin-bottom: 1rem;
-  transition: transform 0.25s ease, border-color 0.25s ease;
+  transition: transform 0.24s ease, border-color 0.24s ease;
 }
 
 .card:hover {
-  transform: translateY(-2px);
-  border-color: rgba(233, 190, 99, 0.5);
+  transform: translateY(-3px);
+  border-color: rgba(255, 215, 122, 0.65);
 }
 
 .grid .card { margin-bottom: 0; }
@@ -236,27 +270,26 @@ button:hover {
 
 .big {
   font-family: "Fraunces", Georgia, serif;
-  font-size: 2.15rem;
+  font-size: 2.2rem;
   font-weight: 700;
   margin: 0.3rem 0;
 }
 
 .big-row { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
 .meta { font-size: 0.85rem; color: var(--muted); }
-.advice { font-size: 0.9rem; line-height: 1.48; margin: 0.45rem 0 0; color: var(--cream); }
+.advice { font-size: 0.92rem; line-height: 1.5; margin: 0.45rem 0 0; color: var(--cream); }
 
 .pill {
   font-family: "JetBrains Mono", monospace;
   font-size: 0.7rem;
-  font-weight: 600;
-  padding: 0.26rem 0.6rem;
+  font-weight: 700;
+  padding: 0.26rem 0.62rem;
   border-radius: 999px;
-  background: rgba(56, 168, 126, 0.22);
-  color: #7ee8bd;
+  background: rgba(56, 199, 147, 0.24);
+  color: #8af5cb;
 }
-
-.pill.warn { background: rgba(233, 190, 99, 0.2); color: var(--gold); }
-.pill.danger { background: rgba(201, 59, 75, 0.26); color: #ff98a3; }
+.pill.warn { background: rgba(255, 215, 122, 0.22); color: var(--gold); }
+.pill.danger { background: rgba(224, 58, 75, 0.28); color: #ff9eaa; }
 
 .best-window {
   display: flex;
@@ -264,19 +297,19 @@ button:hover {
   align-items: center;
   gap: 1rem;
   flex-wrap: wrap;
-  border-color: rgba(56, 168, 126, 0.48);
-  background: linear-gradient(135deg, rgba(16, 48, 35, 0.92), rgba(24, 34, 24, 0.9));
+  border-color: rgba(56, 199, 147, 0.55);
+  background: linear-gradient(135deg, rgba(16, 56, 40, 0.92), rgba(28, 36, 22, 0.9));
 }
 
 .best-window h2 {
   font-family: "Fraunces", Georgia, serif;
   margin: 0.2rem 0;
-  font-size: 1.85rem;
+  font-size: 1.9rem;
   color: var(--gold);
 }
 
 .card-head { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
-h2 { font-family: "Fraunces", Georgia, serif; font-size: 1.25rem; margin: 0 0 0.75rem; }
+h2 { font-family: "Fraunces", Georgia, serif; font-size: 1.28rem; margin: 0 0 0.75rem; }
 
 .timeline {
   display: grid;
@@ -288,11 +321,11 @@ h2 { font-family: "Fraunces", Georgia, serif; font-size: 1.25rem; margin: 0 0 0.
 
 .bar-col { text-align: center; font-size: 0.76rem; font-family: "JetBrains Mono", monospace; }
 .bar-wrap {
-  height: 118px;
+  height: 120px;
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgba(247, 241, 227, 0.05);
+  background: rgba(255, 248, 236, 0.06);
   border-radius: 10px;
   padding: 5px;
 }
@@ -304,7 +337,6 @@ h2 { font-family: "Fraunces", Georgia, serif; font-size: 1.25rem; margin: 0 0 0.
   min-height: 10px;
   transition: height 0.5s ease;
 }
-
 .bar.warn { background: var(--gold); }
 .bar.danger { background: var(--berry); }
 .bar-time { margin-top: 0.35rem; color: var(--muted); }
@@ -317,7 +349,7 @@ h2 { font-family: "Fraunces", Georgia, serif; font-size: 1.25rem; margin: 0 0 0.
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 0.7rem 0.9rem;
-  background: rgba(247, 241, 227, 0.04);
+  background: rgba(255, 248, 236, 0.05);
 }
 .alert-item strong { color: var(--gold); }
 
@@ -335,32 +367,21 @@ summary { cursor: pointer; font-weight: 600; color: var(--gold); }
   color: var(--muted);
   font-size: 0.84rem;
 }
+.footer a { color: var(--gold); text-decoration: none; font-weight: 600; }
 
 .snow-toggle {
   position: fixed;
   left: 16px;
   bottom: 16px;
   z-index: 30;
-  padding: 0.45rem 0.8rem;
+  padding: 0.45rem 0.85rem;
   font-size: 0.78rem;
   border-radius: 999px;
-  background: rgba(12, 30, 22, 0.92);
+  background: rgba(12, 34, 25, 0.95);
   color: var(--cream);
   border: 1px solid var(--line);
 }
 
-/* Scroll reveal animation */
-.reveal {
-  opacity: 0;
-  transform: translateY(18px);
-  transition: opacity 0.6s ease, transform 0.6s ease;
-}
-.reveal.visible {
-  opacity: 1;
-  transform: translateY(0);
-}
-
 @media (max-width: 600px) {
-  .search-row { flex-direction: column; }
-  .config-row { flex-direction: column; }
+  .search-row, .config-row { flex-direction: column; }
 }
