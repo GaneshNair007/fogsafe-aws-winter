@@ -36,6 +36,7 @@ body {
   overflow-x: hidden;
 }
 
+/* Animated Northern Lights Aurora */
 .aurora {
   position: fixed;
   inset: -20%;
@@ -57,6 +58,7 @@ body {
   z-index: 2;
 }
 
+/* Twinkling fairy-light garland */
 .garland {
   position: fixed;
   top: 0;
@@ -75,6 +77,7 @@ body {
   box-shadow: 0 2px 18px rgba(255, 215, 122, 0.6);
 }
 
+/* Scroll-linked Santa sleigh */
 .sleigh-track {
   position: fixed;
   top: 22px;
@@ -102,6 +105,7 @@ body {
   filter: blur(4px);
 }
 
+/* Parallax pine skyline */
 .horizon {
   position: fixed;
   inset-inline: 0;
@@ -179,7 +183,7 @@ input, button {
 input {
   width: 100%;
   min-height: 44px;
-  padding: 0.72rem 1rem;
+  padding: 0.75rem 1rem;
   font-size: 1rem;
   background: rgba(6, 18, 13, 0.94);
   color: var(--cream);
@@ -209,7 +213,7 @@ button {
 .quick-cities,
 .profile-chips,
 .report-actions,
-.route-presets {
+.quick-corridors {
   display: flex;
   flex-wrap: wrap;
   gap: 0.55rem;
@@ -220,12 +224,15 @@ button {
   margin-top: 1rem;
 }
 
+.quick-corridors {
+  margin-top: 0.7rem;
+}
+
 .quick-cities button,
 .profile-chips button,
 .report-btn,
-.route-presets button,
-.secondary-btn,
-.lang-toggle button {
+.lang-toggle button,
+.corridor-btn {
   min-height: 38px;
   background: rgba(255, 248, 236, 0.08);
   color: var(--cream);
@@ -262,12 +269,12 @@ button {
   margin: 1.25rem 0;
 }
 
-.dashboard.hidden,
-.hidden { display: none; }
+.dashboard.hidden { display: none; }
 
 .grid { display: grid; gap: 1rem; margin-bottom: 1rem; }
 .metrics { grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); }
 .two-col { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.route-segments { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin-top: 0.5rem; margin-bottom: 0; }
 
 .card {
   background: var(--card);
@@ -284,7 +291,7 @@ button {
 
 .grid .card { margin-bottom: 0; }
 
-/* Decision banner */
+/* Actionable decision card */
 .decision-card {
   display: flex;
   justify-content: space-between;
@@ -305,7 +312,10 @@ button {
   background: linear-gradient(135deg, rgba(72, 18, 28, 0.92), rgba(18, 26, 22, 0.94));
 }
 
-.decision-main { flex: 1 1 320px; min-width: 0; }
+.decision-main {
+  flex: 1 1 320px;
+  min-width: 0;
+}
 
 .decision-eyebrow {
   display: flex;
@@ -322,7 +332,11 @@ button {
   gap: 0.55rem;
 }
 
-.decision-icon { font-size: 1rem; line-height: 1; color: var(--evergreen); }
+.decision-icon {
+  font-size: 1rem;
+  line-height: 1;
+  color: var(--evergreen);
+}
 .decision-card.warn .decision-icon { color: var(--gold); }
 .decision-card.danger .decision-icon { color: #ff8a98; }
 
@@ -334,54 +348,56 @@ button {
   text-wrap: balance;
 }
 
-.adjust-note {
-  margin-top: 0.5rem;
-  color: var(--gold);
-  font-family: "JetBrains Mono", monospace;
-  font-size: 0.78rem;
-}
-
 .profile-picker {
-  flex: 0 1 360px;
+  flex: 0 1 390px;
   display: grid;
   gap: 0.5rem;
 }
 
-/* Route intelligence */
-.route-form {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: 0.75rem;
-  align-items: end;
-  margin-top: 0.6rem;
+/* Advisor & Route cards */
+.advisor-card {
+  border: 1px solid rgba(255, 215, 122, 0.36);
+  background: linear-gradient(135deg, rgba(17, 46, 35, 0.92), rgba(12, 26, 22, 0.92));
 }
 
-.route-form label {
+.advisor-body {
+  font-size: 0.98rem;
+  max-width: 70ch;
+}
+
+.route-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+  margin-top: 0.65rem;
+}
+
+.route-field {
+  flex: 1 1 190px;
   display: grid;
   gap: 0.32rem;
-  font-size: 0.86rem;
+  font-size: 0.85rem;
   color: var(--muted);
 }
 
-.route-presets { margin-top: 0.7rem; }
-
-.route-segments {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 0.75rem;
-  margin-top: 0.85rem;
-}
-
 .segment-card {
+  background: rgba(255, 248, 236, 0.05);
   border: 1px solid var(--line);
   border-radius: 14px;
-  padding: 0.9rem 1rem;
-  background: rgba(255, 248, 236, 0.04);
+  padding: 0.95rem 1rem;
+  display: grid;
+  gap: 0.35rem;
 }
 
 .segment-card.worst {
-  border-color: rgba(224, 58, 75, 0.65);
+  border-color: rgba(224, 58, 75, 0.68);
   background: rgba(224, 58, 75, 0.12);
+}
+
+.segment-card.warn-seg {
+  border-color: rgba(255, 215, 122, 0.55);
+  background: rgba(255, 215, 122, 0.08);
 }
 
 .segment-head {
@@ -389,31 +405,20 @@ button {
   justify-content: space-between;
   align-items: center;
   gap: 0.5rem;
-  margin-bottom: 0.35rem;
+  flex-wrap: wrap;
 }
 
-.segment-title { font-weight: 600; font-size: 0.92rem; }
 .segment-score {
   font-family: "Fraunces", Georgia, serif;
-  font-size: 1.45rem;
+  font-size: 1.5rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  margin: 0.15rem 0;
 }
 
-/* AI Commute Advisor */
-.advisor-card {
-  border: 1px solid rgba(255, 215, 122, 0.35);
-  background: linear-gradient(135deg, rgba(16, 40, 32, 0.92), rgba(24, 30, 20, 0.92));
-}
-
-.advisor-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-  margin-top: 0.9rem;
+.impact-note {
+  margin: 0.15rem 0 0;
+  color: var(--gold);
+  font-size: 0.8rem;
 }
 
 .label {
@@ -435,8 +440,7 @@ button {
 
 .big-row { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
 .meta { font-size: 0.86rem; color: var(--muted); line-height: 1.45; overflow-wrap: break-word; }
-.advice { font-size: 0.95rem; line-height: 1.55; margin: 0.5rem 0 0; color: var(--cream); max-width: 68ch; text-wrap: pretty; }
-.helper-note { margin-top: 0.6rem; font-size: 0.8rem; }
+.advice { font-size: 0.94rem; line-height: 1.55; margin: 0.5rem 0 0; color: var(--cream); max-width: 65ch; text-wrap: pretty; }
 
 .pill {
   font-family: "JetBrains Mono", monospace;
@@ -470,7 +474,11 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
-.action-group { display: flex; align-items: center; gap: 0.6rem; }
+.action-group {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
 
 .card-head {
   display: flex;
@@ -497,8 +505,18 @@ h2 {
   color: var(--muted);
 }
 
-.legend-item { display: inline-flex; align-items: center; gap: 0.35rem; }
-.swatch { width: 10px; height: 10px; border-radius: 3px; background: var(--evergreen); }
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--evergreen);
+}
 .swatch.warn { background: var(--gold); }
 .swatch.danger { background: var(--berry); }
 
@@ -541,10 +559,10 @@ h2 {
 .bar-time { margin-top: 0.35rem; color: var(--muted); }
 .bar-band { font-size: 0.65rem; color: var(--muted); margin-top: 0.1rem; }
 
-.stack { display: grid; gap: 0.8rem; }
+.stack { display: grid; gap: 0.8rem; margin-top: 0.75rem; }
 .stack label { display: grid; gap: 0.35rem; font-size: 0.88rem; color: var(--muted); }
 
-.feedback-msg { margin: 0.65rem 0 0; min-height: 1.2em; color: var(--gold); }
+.feedback-msg { margin: 0.7rem 0 0; min-height: 1.2em; color: var(--gold); }
 
 .alerts-list { list-style: none; padding: 0; margin: 0.75rem 0 0; display: grid; gap: 0.6rem; }
 .alert-item {
@@ -589,11 +607,20 @@ summary { cursor: pointer; font-weight: 600; color: var(--gold); padding: 0.2rem
   border: 1px solid var(--line);
 }
 
+/* Motion opt-in only */
 @media (prefers-reduced-motion: no-preference) {
-  .aurora { animation: auroraDrift 14s ease-in-out infinite alternate; }
-  .garland { animation: twinkle 2.4s ease-in-out infinite alternate; }
-  .santa-sleigh { will-change: transform; }
-  button:active { scale: 0.96; }
+  .aurora {
+    animation: auroraDrift 14s ease-in-out infinite alternate;
+  }
+  .garland {
+    animation: twinkle 2.4s ease-in-out infinite alternate;
+  }
+  .santa-sleigh {
+    will-change: transform;
+  }
+  button:active {
+    scale: 0.96;
+  }
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -604,9 +631,8 @@ summary { cursor: pointer; font-weight: 600; color: var(--gold); padding: 0.2rem
   .quick-cities button:hover,
   .profile-chips button:hover,
   .report-btn:hover,
-  .route-presets button:hover,
-  .secondary-btn:hover,
-  .lang-toggle button:hover {
+  .lang-toggle button:hover,
+  .corridor-btn:hover {
     background: rgba(255, 215, 122, 0.16);
     border-color: rgba(255, 215, 122, 0.55);
     box-shadow: none;
@@ -629,6 +655,6 @@ summary { cursor: pointer; font-weight: 600; color: var(--gold); padding: 0.2rem
 }
 
 @media (max-width: 600px) {
-  .search-row, .config-row { flex-direction: column; }
+  .search-row, .config-row, .route-form { flex-direction: column; align-items: stretch; }
   .container { padding-bottom: 5.5rem; }
 }

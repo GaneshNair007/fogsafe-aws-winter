@@ -46,13 +46,19 @@ def test_health_and_options_cors() -> None:
     assert json.loads(health["body"])["status"] == "ok"
 
 
-def test_local_alerts_roundtrip() -> None:
+def test_local_alerts_roundtrip_with_contact() -> None:
     lf._LOCAL_ALERTS.clear()
     post = lf.lambda_handler(
         {
             "requestContext": {"http": {"method": "POST"}},
             "rawPath": "/api/alerts",
-            "body": json.dumps({"city": "Delhi", "leave_time": "07:30", "threshold_risk": 55, "note": "Metro preferred"}),
+            "body": json.dumps({
+                "city": "Delhi",
+                "leave_time": "07:30",
+                "threshold_risk": 55,
+                "contact": "commuter@example.com",
+                "note": "Metro preferred",
+            }),
         }
     )
     assert post["statusCode"] == 201
@@ -60,6 +66,73 @@ def test_local_alerts_roundtrip() -> None:
     alerts = json.loads(get["body"])["alerts"]
     assert len(alerts) == 1
     assert alerts[0]["city"] == "Delhi"
+    assert alerts[0]["contact"] == "commuter@example.com"
+
+
+def test_reports_roundtrip_and_hazard_type() -> None:
+    lf._LOCAL_REPORTS.clear()
+    post = lf.lambda_handler(
+        {
+            "requestContext": {"http": {"method": "POST"}},
+            "rawPath": "/api/reports",
+            "body": json.dumps({"city": "New Delhi", "type": "hazard", "time": "07:45"}),
+        }
+    )
+    assert post["statusCode"] == 201
+    get = lf.lambda_handler(
+        {
+            "requestContext": {"http": {"method": "GET"}},
+            "rawPath": "/api/reports",
+            "queryStringParameters": {"city": "New Delhi"},
+        }
+    )
+    reports = json.loads(get["body"])["reports"]
+    assert len(reports) == 1
+    assert reports[0]["type"] == "hazard"
+
+
+def test_advisor_bilingual_fallback() -> None:
+    en_resp = lf.lambda_handler(
+        {
+            "requestContext": {"http": {"method": "POST"}},
+            "rawPath": "/api/advisor",
+            "body": json.dumps({
+                "city": "New Delhi",
+                "best_time": "10:00",
+                "risk_score": 68,
+                "visibility_m": 250,
+                "pm25": 160,
+                "temp_c": 7,
+                "duration_min": 40,
+                "profile": "Two-wheeler",
+                "lang": "en",
+            }),
+        }
+    )
+    assert en_resp["statusCode"] == 200
+    en_body = json.loads(en_resp["body"])
+    assert "40-minute" in en_body["explanation"]
+
+    hi_resp = lf.lambda_handler(
+        {
+            "requestContext": {"http": {"method": "POST"}},
+            "rawPath": "/api/advisor",
+            "body": json.dumps({
+                "city": "New Delhi",
+                "best_time": "10:00",
+                "risk_score": 68,
+                "visibility_m": 250,
+                "pm25": 160,
+                "temp_c": 7,
+                "duration_min": 40,
+                "profile": "दोपहिया",
+                "lang": "hi",
+            }),
+        }
+    )
+    assert hi_resp["statusCode"] == 200
+    hi_body = json.loads(hi_resp["body"])
+    assert "40 मिनट" in hi_body["explanation"]
 
 
 def test_briefing_route_with_stubbed_open_meteo() -> None:
@@ -91,10 +164,18 @@ def test_briefing_route_with_stubbed_open_meteo() -> None:
     assert body["best_window"]["time"] == "09:00"
 
 
-def test_route_briefing_samples_three_points() -> None:
-    fake_w = {"current": {"temperature_2m": 7.0, "relative_humidity_2m": 93, "visibility": 250, "wind_speed_10m": 3.0}}
-    fake_aq = {"current": {"pm2_5": 140, "us_aqi": 190}}
-    with patch.object(lf, "_fetch_json", side_effect=[fake_w, fake_aq, fake_w, fake_aq, fake_w, fake_aq]):
+def test_route_corridor_with_stubbed_open_meteo() -> None:
+    fake_origin_w = {"current": {"temperature_2m": 9, "relative_humidity_2m": 82, "visibility": 900}}
+    fake_origin_aq = {"current": {"pm2_5": 110}}
+    fake_mid_w = {"current": {"temperature_2m": 7, "relative_humidity_2m": 95, "visibility": 180}}
+    fake_mid_aq = {"current": {"pm2_5": 175}}
+    fake_dest_w = {"current": {"temperature_2m": 10, "relative_humidity_2m": 78, "visibility": 1200}}
+    fake_dest_aq = {"current": {"pm2_5": 95}}
+    with patch.object(
+        lf,
+        "_fetch_json",
+        side_effect=[fake_origin_w, fake_origin_aq, fake_mid_w, fake_mid_aq, fake_dest_w, fake_dest_aq],
+    ):
         resp = lf.lambda_handler(
             {
                 "requestContext": {"http": {"method": "GET"}},
@@ -105,52 +186,11 @@ def test_route_briefing_samples_three_points() -> None:
     assert resp["statusCode"] == 200
     body = json.loads(resp["body"])
     assert len(body["segments"]) == 3
-    assert body["worst_segment"]["fog_band"] == "THICK FOG"
+    assert "midpoint" in body["worst_segment"]["label"]
+    assert body["fog_delay_min"] == 20
 
 
-def test_advisor_bilingual_fallback() -> None:
-    en = lf.lambda_handler(
-        {
-            "requestContext": {"http": {"method": "POST"}},
-            "rawPath": "/api/advisor",
-            "body": json.dumps({"city": "New Delhi", "best_time": "10:00", "risk_score": 70, "visibility_m": 250, "pm25": 150, "temp_c": 8, "duration_min": 40, "lang": "en"}),
-        }
-    )
-    assert en["statusCode"] == 200
-    assert "10:00 IST" in json.loads(en["body"])["explanation"]
-
-    hi = lf.lambda_handler(
-        {
-            "requestContext": {"http": {"method": "POST"}},
-            "rawPath": "/api/advisor",
-            "body": json.dumps({"city": "New Delhi", "best_time": "10:00", "risk_score": 70, "visibility_m": 250, "pm25": 150, "temp_c": 8, "duration_min": 40, "lang": "hi"}),
-        }
-    )
-    assert hi["statusCode"] == 200
-    assert "10:00 IST" in json.loads(hi["body"])["explanation"]
-
-
-def test_reports_roundtrip_and_eventbridge_schedule() -> None:
-    lf._LOCAL_REPORTS.clear()
-    post = lf.lambda_handler(
-        {
-            "requestContext": {"http": {"method": "POST"}},
-            "rawPath": "/api/reports",
-            "body": json.dumps({"city": "New Delhi", "type": "hazard", "time": "07:15"}),
-        }
-    )
-    assert post["statusCode"] == 201
-    get = lf.lambda_handler(
-        {
-            "requestContext": {"http": {"method": "GET"}},
-            "rawPath": "/api/reports",
-            "queryStringParameters": {"city": "New Delhi"},
-        }
-    )
-    reports = json.loads(get["body"])["reports"]
-    assert len(reports) == 1
-    assert reports[0]["type"] == "hazard"
-
-    sched = lf.lambda_handler({"source": "aws.events"})
-    assert sched["statusCode"] == 200
-    assert "checked" in sched
+def test_eventbridge_scheduled_event() -> None:
+    resp = lf.lambda_handler({"source": "aws.events"})
+    assert resp["statusCode"] == 200
+    assert "checked" in resp

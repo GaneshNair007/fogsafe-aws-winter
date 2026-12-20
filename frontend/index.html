@@ -58,8 +58,8 @@
       <div class="eyebrow">AWS Winter Hacks 2026 · Live visibility dispatch</div>
       <h1>Fog<span>Safe</span></h1>
       <p class="subtitle">
-        A warm morning companion for cold Indian winters. Route-based fog risk, bilingual
-        commute advice, community road reports, and proactive safety alerts—deployed on
+        A warm morning companion for cold Indian winters. Live fog risk, route stretch checks,
+        bilingual commute advice, and a clear departure decision—deployed on
         <strong>AWS Amplify &amp; AWS Lambda (ap-south-1)</strong>.
       </p>
 
@@ -88,7 +88,7 @@
     <section id="status-bar" class="status-bar" role="status" aria-live="polite">Checking live winter sky…</section>
 
     <section id="dashboard" class="dashboard hidden">
-      <!-- 1. Actionable commuter decision banner + all 5 profiles -->
+      <!-- Actionable commuter decision banner -->
       <section id="decision-card" class="card decision-card" aria-live="polite">
         <div class="decision-main">
           <div class="decision-eyebrow">
@@ -103,7 +103,6 @@
             <h2 id="decision-headline">--</h2>
           </div>
           <p id="decision-reason" class="advice">--</p>
-          <p id="community-adjust-note" class="meta adjust-note hidden"></p>
         </div>
 
         <div class="profile-picker" role="group" aria-label="Commuter profile">
@@ -118,7 +117,6 @@
         </div>
       </section>
 
-      <!-- Live metrics -->
       <div class="grid metrics">
         <article class="card risk-card">
           <span class="label">Fog &amp; air risk</span>
@@ -126,6 +124,7 @@
             <span id="risk-score" class="big">--</span>
             <span id="fog-band" class="pill">--</span>
           </div>
+          <p id="community-impact" class="meta impact-note">Forecast only (no community reports yet)</p>
           <p id="advice" class="advice">--</p>
         </article>
         <article class="card">
@@ -145,44 +144,45 @@
         </article>
       </div>
 
-      <!-- 2. Route-based fog intelligence -->
+      <!-- AI-powered commute advisor block -->
+      <section id="advisor-card" class="card advisor-card">
+        <div class="card-head">
+          <div>
+            <span class="label">AI commute advisor</span>
+            <h2>Why this departure window works</h2>
+          </div>
+          <span id="advisor-engine" class="meta pill">Advisory engine</span>
+        </div>
+        <p id="advisor-text" class="advice advisor-body">Calculating combined visibility, air quality, weather, and commute duration guidance…</p>
+      </section>
+
+      <!-- Route-based fog intelligence -->
       <section class="card route-card">
         <div class="card-head">
-          <h2>Route-based fog intelligence</h2>
-          <span id="route-meta" class="meta">Enter origin and destination to check dangerous stretches</span>
+          <div>
+            <span class="label">Route-based fog intelligence</span>
+            <h2>Check your commute corridor</h2>
+          </div>
+          <span id="route-summary-meta" class="meta">Origin · Midpoint · Destination</span>
         </div>
         <form id="route-form" class="route-form">
-          <label for="route-origin">Start point
-            <input id="route-origin" name="origin" type="text" autocomplete="address-level2" value="Delhi" placeholder="e.g. Delhi" required />
+          <label for="route-origin" class="route-field">Start
+            <input id="route-origin" name="origin" type="text" autocomplete="address-level2" value="Delhi" placeholder="Starting city" required />
           </label>
-          <label for="route-dest">Destination
-            <input id="route-dest" name="destination" type="text" autocomplete="address-level2" value="Noida" placeholder="e.g. Noida" required />
+          <label for="route-destination" class="route-field">Destination
+            <input id="route-destination" name="destination" type="text" autocomplete="address-level2" value="Noida" placeholder="Destination city" required />
           </label>
           <button type="submit" id="check-route-btn">Check route</button>
         </form>
-        <div class="route-presets" role="group" aria-label="Popular commute corridors">
-          <button type="button" data-origin="Delhi" data-dest="Noida">Delhi → Noida</button>
-          <button type="button" data-origin="Gurugram" data-dest="Delhi">Gurugram → Delhi</button>
-          <button type="button" data-origin="Chandigarh" data-dest="Ambala">Chandigarh → Ambala</button>
+        <div class="quick-corridors" role="group" aria-label="Quick commute corridors">
+          <button type="button" class="corridor-btn" data-origin="Delhi" data-dest="Noida">Delhi → Noida</button>
+          <button type="button" class="corridor-btn" data-origin="Gurugram" data-dest="Delhi">Gurugram → Delhi</button>
+          <button type="button" class="corridor-btn" data-origin="Chandigarh" data-dest="Ambala">Chandigarh → Ambala</button>
         </div>
         <p id="route-status" class="meta feedback-msg" role="status" aria-live="polite"></p>
-        <div id="route-segments" class="route-segments hidden" aria-label="Route stretch risk breakdown"></div>
+        <div id="route-segments" class="grid route-segments" aria-live="polite"></div>
       </section>
 
-      <!-- 3. AI-powered commute advisor (English + Hindi) -->
-      <section class="card advisor-card">
-        <div class="card-head">
-          <h2>AI commute advisor</h2>
-          <span id="advisor-engine" class="meta">Amazon Bedrock / deterministic fallback</span>
-        </div>
-        <p id="advisor-text" class="advice">Loading bilingual reasoning combining visibility, PM2.5, weather, and commute duration…</p>
-        <div class="advisor-footer">
-          <span id="advisor-factors" class="meta">Visibility · PM2.5 · Weather · Duration</span>
-          <button type="button" id="refresh-advisor" class="secondary-btn">Refresh explanation</button>
-        </div>
-      </section>
-
-      <!-- Best departure window -->
       <section class="card best-window">
         <div>
           <span class="label">Best departure window · Next 12 hours</span>
@@ -195,7 +195,6 @@
         </div>
       </section>
 
-      <!-- 12-hour timeline -->
       <section class="card">
         <div class="card-head">
           <h2>12-hour fog risk timeline</h2>
@@ -209,10 +208,10 @@
         <div id="timeline" class="timeline" role="list" aria-label="Hourly fog risk forecast"></div>
       </section>
 
-      <!-- 4. Proactive safety notifications -->
       <section class="grid two-col">
         <article class="card">
-          <h2>Save morning alert</h2>
+          <h2>Save proactive morning alert</h2>
+          <p class="meta">Monitored hourly on AWS EventBridge &amp; Lambda with optional SNS notifications.</p>
           <form id="alert-form" class="stack">
             <label for="alert-time">Leave time
               <input id="alert-time" name="leave_time" type="time" value="08:00" required />
@@ -220,15 +219,14 @@
             <label for="alert-threshold">Alert if risk is at least
               <input id="alert-threshold" name="threshold_risk" type="number" inputmode="numeric" min="10" max="100" value="45" required />
             </label>
-            <label for="alert-contact">Email or phone for SNS alert (optional)
-              <input id="alert-contact" name="contact" type="text" autocomplete="email" placeholder="you@example.com or +91…" />
+            <label for="alert-contact">Email or phone for alert (optional)
+              <input id="alert-contact" name="contact" type="text" autocomplete="email" placeholder="you@example.com or +91..." maxlength="120" />
             </label>
             <label for="alert-note">Commute note
               <input id="alert-note" name="note" type="text" maxlength="120" value="Morning college commute" required />
             </label>
             <button type="submit">Save alert</button>
           </form>
-          <p class="meta helper-note">Monitored hourly via EventBridge, Lambda, and SNS when deployed with the SAM template.</p>
           <p id="alert-msg" class="meta feedback-msg" role="status" aria-live="polite"></p>
         </article>
 
@@ -240,13 +238,12 @@
         </article>
       </section>
 
-      <!-- 5. Community fog reporting -->
       <section class="card community-card">
         <div class="card-head">
           <h2>Community road visibility</h2>
           <span id="report-count" class="meta">0 reports today</span>
         </div>
-        <p class="meta">Share what you see outside. Recent reports are timestamped and blended into the live risk readout.</p>
+        <p class="meta">Share what you see outside. Recent reports are merged directly into the live risk readout above.</p>
         <div class="report-actions" role="group" aria-label="Submit a visibility report">
           <button type="button" class="report-btn" data-report="dense">Report dense fog</button>
           <button type="button" class="report-btn" data-report="mist">Report light mist</button>
