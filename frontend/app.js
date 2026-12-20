@@ -18,8 +18,10 @@ const API_KEY = "fogsafe_api_base";
 
 const $ = (id) => document.getElementById(id);
 
+const DEFAULT_API_BASE = "https://yofshdh5fupacoqw24yqtirlge0vvctn.lambda-url.ap-south-1.on.aws";
+
 function getApiBase() {
-  return (localStorage.getItem(API_KEY) || "").replace(/\/+$/, "");
+  return (localStorage.getItem(API_KEY) || DEFAULT_API_BASE).replace(/\/+$/, "");
 }
 
 function riskClass(score) {
