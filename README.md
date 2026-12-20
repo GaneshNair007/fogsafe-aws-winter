@@ -17,10 +17,11 @@ flowchart LR
   Lambda --> DDB["Amazon DynamoDB (fogsafe-commute-alerts)"]
 ```
 
-- **Backend:** [`backend/lambda_function.py`](backend/lambda_function.py) — zero-dependency Python 3.12 AWS Lambda handler computing Fog Risk Score (0–100), visibility bands (`CLEAR` → `DENSE FOG`), PM2.5 air band, commute advice, and lowest-risk 12-hour departure window.
-- **Infrastructure as Code:** [`template.yaml`](template.yaml) — **AWS SAM** template defining `FogSafeApi` (HTTP API), `FogSafeFunction` (Lambda), and `FogSafeAlertsTable` (DynamoDB `PAY_PER_REQUEST`).
-- **Frontend:** [`frontend/`](frontend/) — zero-build responsive HTML/CSS/JS dashboard with an actionable commute decision banner, commuter profiles (car, two-wheeler, school bus, walking/sensitive), English/Hindi advice toggle, quick city presets, accessible 12-hour risk timeline, local community visibility reporting, one-click WhatsApp morning briefing copy, and DynamoDB alert saving.
-- **Tests:** [`tests/test_lambda.py`](tests/test_lambda.py) — unit tests covering fog risk classification, departure window optimizer, CORS, DynamoDB/local alert roundtrip, and stubbed Open-Meteo handler responses.
+- **Backend:** [`backend/lambda_function.py`](backend/lambda_function.py) — zero-dependency Python 3.12 AWS Lambda handler fetching live Open-Meteo Weather (visibility + WMO fog codes `45`/`48`), Air Quality (`pm2_5`, `us_aqi`), and Geocoding data. Supports route-based corridor sampling (`/api/route`), bilingual Amazon Bedrock commute advice (`/api/advisor`), community road reports (`/api/reports`), proactive SNS/EventBridge alerts (`/api/alerts`), and local memory fallbacks.
+- **Deploy Package:** [`fogsafe-lambda.zip`](fogsafe-lambda.zip) — ready-to-upload zip for AWS Lambda Console (**Upload from → .zip file**).
+- **Infrastructure as Code:** [`template.yaml`](template.yaml) — **AWS SAM** template defining `FogSafeApi` (HTTP API), `FogSafeFunction` (Lambda), `FogSafeAlertsTable` (DynamoDB `PAY_PER_REQUEST`), `FogSafeAlertsTopic` (SNS), `MorningMonitorSchedule` (EventBridge hourly rule), and `bedrock:InvokeModel` permission.
+- **Frontend:** [`frontend/`](frontend/) — zero-build editorial weather dispatch UI (no decorative gimmicks or card soup) featuring a clear commuter decision banner, all 5 commuter profiles (`Car`, `Two-wheeler`, `School bus`, `Elderly / walking`, `Pollution-sensitive`), English/Hindi advice toggle, transit-style route corridor diagram, accessible 12-hour risk timeline, local/synced community road reports blended into the live risk index, one-click WhatsApp briefing copy, and SNS alert scheduling.
+- **Tests:** [`tests/test_lambda.py`](tests/test_lambda.py) — 10 unit tests covering fog risk classification, departure window optimizer, route corridor sampling, bilingual advisor fallback, community reports, EventBridge scheduled events, and CORS.
 
 ## Run Locally (30 Seconds)
 

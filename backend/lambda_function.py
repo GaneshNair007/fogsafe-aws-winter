@@ -82,9 +82,16 @@ def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return r * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
 
 
-def classify_fog_risk(visibility_m: float, humidity_pct: float, temp_c: float, pm25: float) -> dict[str, Any]:
+def classify_fog_risk(
+    visibility_m: float,
+    humidity_pct: float,
+    temp_c: float,
+    pm25: float,
+    weather_code: int | None = None,
+) -> dict[str, Any]:
     """Compute a deterministic fog & commute safety score (0-100, higher = more risk)."""
     risk = 0
+    fog_detected = weather_code in (45, 48)
     if visibility_m < 200:
         risk += 55
         band = "DENSE FOG"
@@ -98,7 +105,10 @@ def classify_fog_risk(visibility_m: float, humidity_pct: float, temp_c: float, p
         risk += 12
         band = "LIGHT MIST"
     else:
-        band = "CLEAR"
+        band = "FOG REPORTED" if fog_detected else "CLEAR"
+
+    if fog_detected:
+        risk += 10
 
     if humidity_pct >= 90:
         risk += 18
@@ -133,6 +143,7 @@ def classify_fog_risk(visibility_m: float, humidity_pct: float, temp_c: float, p
     return {
         "risk_score": score,
         "fog_band": band,
+        "fog_detected": fog_detected,
         "air_band": air_band,
         "advice": advice,
     }
@@ -152,8 +163,8 @@ def _fetch_point_conditions(lat: float, lon: float) -> tuple[dict[str, Any], dic
             {
                 "latitude": lat,
                 "longitude": lon,
-                "current": "temperature_2m,relative_humidity_2m,visibility,wind_speed_10m",
-                "hourly": "temperature_2m,relative_humidity_2m,visibility",
+                "current": "temperature_2m,relative_humidity_2m,visibility,wind_speed_10m,weather_code",
+                "hourly": "temperature_2m,relative_humidity_2m,visibility,weather_code",
                 "forecast_days": 1,
                 "timezone": "Asia/Kolkata",
             }
@@ -185,15 +196,17 @@ def get_briefing(city_query: str) -> dict[str, Any]:
     humidity = float(cur_w.get("relative_humidity_2m") or 0.0)
     visibility_m = float(cur_w.get("visibility") or 10000.0)
     wind_kmh = float(cur_w.get("wind_speed_10m") or 0.0)
+    weather_code = int(cur_w["weather_code"]) if cur_w.get("weather_code") is not None else None
     pm25 = float(cur_aq.get("pm_2_5") or cur_aq.get("pm2_5") or 0.0)
     aqi = int(cur_aq.get("us_aqi") or 0)
 
-    current_risk = classify_fog_risk(visibility_m, humidity, temp_c, pm25)
+    current_risk = classify_fog_risk(visibility_m, humidity, temp_c, pm25, weather_code)
 
     times = (weather.get("hourly") or {}).get("time") or []
     temps = (weather.get("hourly") or {}).get("temperature_2m") or []
     hums = (weather.get("hourly") or {}).get("relative_humidity_2m") or []
     vis_list = (weather.get("hourly") or {}).get("visibility") or []
+    code_list = (weather.get("hourly") or {}).get("weather_code") or []
     pm_list = (aq.get("hourly") or {}).get("pm2_5") or []
 
     now_hour = datetime.now(timezone.utc).astimezone().strftime("%Y-%m-%dT%H:00")
@@ -208,8 +221,9 @@ def get_briefing(city_query: str) -> dict[str, Any]:
         t_c = float(temps[idx]) if idx < len(temps) and temps[idx] is not None else temp_c
         h_p = float(hums[idx]) if idx < len(hums) and hums[idx] is not None else humidity
         v_m = float(vis_list[idx]) if idx < len(vis_list) and vis_list[idx] is not None else visibility_m
+        w_code = int(code_list[idx]) if idx < len(code_list) and code_list[idx] is not None else None
         p_m = float(pm_list[idx]) if idx < len(pm_list) and pm_list[idx] is not None else pm25
-        cls = classify_fog_risk(v_m, h_p, t_c, p_m)
+        cls = classify_fog_risk(v_m, h_p, t_c, p_m, w_code)
         hourly.append(
             {
                 "time": times[idx][-5:],
