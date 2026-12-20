@@ -145,9 +145,21 @@ async function loadBriefing(city) {
   $("status-bar").textContent = `Fetching live winter visibility & PM2.5 for ${city}…`;
   try {
     const base = getApiBase();
-    const data = base
-      ? await (await fetch(`${base}/api/briefing?city=${encodeURIComponent(city)}`)).json()
-      : await fetchDirectBriefing(city);
+    let data = null;
+    if (base) {
+      try {
+        const res = await fetch(`${base}/api/briefing?city=${encodeURIComponent(city)}`);
+        const json = await res.json();
+        if (json && json.current && Array.isArray(json.hourly)) {
+          data = json;
+        }
+      } catch {
+        // Fallback below if Lambda endpoint is still warming up or unconfigured
+      }
+    }
+    if (!data) {
+      data = await fetchDirectBriefing(city);
+    }
     if (data.error) throw new Error(data.error);
     renderBriefing(data);
   } catch (err) {
