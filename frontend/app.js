@@ -5,6 +5,7 @@ const CITY_COORDS = {
   chandigarh: [30.7333, 76.7794, "Chandigarh"],
   lucknow: [26.8467, 80.9462, "Lucknow"],
   jaipur: [26.9124, 75.7873, "Jaipur"],
+  shimla: [31.1048, 77.1734, "Shimla"],
   amritsar: [31.6340, 74.8723, "Amritsar"],
   bengaluru: [12.9716, 77.5946, "Bengaluru"],
   mumbai: [19.0760, 72.8777, "Mumbai"],
@@ -15,10 +16,9 @@ const CITY_COORDS = {
 let currentBriefing = null;
 const STORAGE_KEY = "fogsafe_alerts_v1";
 const API_KEY = "fogsafe_api_base";
+const DEFAULT_API_BASE = "https://yofshdh5fupacoqw24yqtirlge0vvctn.lambda-url.ap-south-1.on.aws";
 
 const $ = (id) => document.getElementById(id);
-
-const DEFAULT_API_BASE = "https://yofshdh5fupacoqw24yqtirlge0vvctn.lambda-url.ap-south-1.on.aws";
 
 function getApiBase() {
   return (localStorage.getItem(API_KEY) || DEFAULT_API_BASE).replace(/\/+$/, "");
@@ -85,7 +85,7 @@ async function fetchDirectBriefing(cityQuery) {
   const humidity_pct = Number(cw.relative_humidity_2m ?? 0);
   const visibility_m = Number(cw.visibility ?? 10000);
   const wind_kmh = Number(cw.wind_speed_10m ?? 0);
-  const pm25 = Number(ca.pm2_5 ?? 0);
+  const pm25 = Number(ca.pm_2_5 ?? ca.pm2_5 ?? 0);
   const us_aqi = Math.round(Number(ca.us_aqi ?? 0));
   const curCls = classifyFog(visibility_m, humidity_pct, temp_c, pm25);
 
@@ -102,7 +102,7 @@ async function fetchDirectBriefing(cityQuery) {
   const best_window = hourly.reduce((a, b) => (b.risk_score < a.risk_score || (b.risk_score === a.risk_score && b.visibility_m > a.visibility_m) ? b : a), hourly[0] || { time: "N/A", risk_score: 0, visibility_m: 0, pm25: 0 });
   return {
     city,
-    aws_backend: "Direct Open-Meteo (set AWS API URL below for Lambda + DynamoDB)",
+    aws_backend: "Direct Open-Meteo (AWS Lambda ap-south-1 fallback)",
     current: { temp_c: Number(temp_c.toFixed(1)), humidity_pct: Math.round(humidity_pct), visibility_m: Math.round(visibility_m), wind_kmh: Number(wind_kmh.toFixed(1)), pm25: Number(pm25.toFixed(1)), us_aqi, ...curCls },
     best_window,
     hourly,
@@ -112,8 +112,9 @@ async function fetchDirectBriefing(cityQuery) {
 function renderBriefing(data) {
   currentBriefing = data;
   $("dashboard").classList.remove("hidden");
+  document.querySelectorAll(".reveal").forEach((el) => el.classList.add("visible"));
   const c = data.current;
-  $("status-bar").textContent = `Showing live winter briefing for ${data.city}`;
+  $("status-bar").textContent = `Live winter briefing · ${data.city}`;
   $("risk-score").textContent = `${c.risk_score}/100`;
   const pill = $("fog-band");
   pill.textContent = c.fog_band;
@@ -154,12 +155,10 @@ async function loadBriefing(city) {
           data = json;
         }
       } catch {
-        // Fallback below if Lambda endpoint is still warming up or unconfigured
+        // Fallback below if Lambda endpoint is stubbed/unreachable
       }
     }
-    if (!data) {
-      data = await fetchDirectBriefing(city);
-    }
+    if (!data) data = await fetchDirectBriefing(city);
     if (data.error) throw new Error(data.error);
     renderBriefing(data);
   } catch (err) {
@@ -177,7 +176,6 @@ function renderAlerts(alerts) {
   for (const a of alerts) {
     const li = document.createElement("li");
     li.className = "alert-item";
-    li.textContent = "";
     const title = document.createElement("strong");
     title.textContent = `${a.city} · ${a.leave_time} IST`;
     const body = document.createElement("div");
@@ -194,14 +192,83 @@ async function loadAlerts() {
     try {
       const resp = await fetch(`${base}/api/alerts`);
       const data = await resp.json();
-      renderAlerts(data.alerts || []);
-      return;
+      if (Array.isArray(data.alerts)) {
+        renderAlerts(data.alerts);
+        return;
+      }
     } catch {
       // Fallback to local alerts
     }
   }
   renderAlerts(JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"));
 }
+
+/* Snowfall particle canvas */
+let snowEnabled = true;
+const canvas = $("snow-canvas");
+const ctx = canvas.getContext("2d");
+let flakes = [];
+
+function resizeSnow() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  flakes = Array.from({ length: 85 }, () => ({
+    x: Math.random() * canvas.width,
+    y: Math.random() * canvas.height,
+    r: 1 + Math.random() * 2.8,
+    speed: 0.4 + Math.random() * 1.1,
+    drift: Math.random() * Math.PI * 2,
+    alpha: 0.25 + Math.random() * 0.55,
+  }));
+}
+
+function tickSnow() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (snowEnabled) {
+    for (const f of flakes) {
+      f.y += f.speed;
+      f.drift += 0.012;
+      f.x += Math.sin(f.drift) * 0.45;
+      if (f.y > canvas.height) { f.y = -6; f.x = Math.random() * canvas.width; }
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(247, 241, 227, ${f.alpha})`;
+      ctx.fill();
+    }
+  }
+  requestAnimationFrame(tickSnow);
+}
+
+resizeSnow();
+window.addEventListener("resize", resizeSnow);
+requestAnimationFrame(tickSnow);
+
+$("snow-toggle").addEventListener("click", () => {
+  snowEnabled = !snowEnabled;
+  $("snow-toggle").textContent = snowEnabled ? "❄ Snow on" : "❄ Snow off";
+});
+
+/* Scroll-linked Santa sleigh flight + gentle idle glide */
+const sleigh = $("santa-sleigh");
+let autoT = 0;
+function updateSleigh() {
+  const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+  const scrollPct = Math.min(1, window.scrollY / maxScroll);
+  autoT += 0.0022;
+  const travel = ((scrollPct * 0.65 + (autoT % 1) * 0.35) % 1) * (window.innerWidth + 240);
+  const bob = Math.sin(autoT * 14) * 7;
+  sleigh.style.transform = `translate3d(${travel}px, ${bob}px, 0)`;
+  requestAnimationFrame(updateSleigh);
+}
+requestAnimationFrame(updateSleigh);
+
+/* Scroll reveal observer */
+const io = new IntersectionObserver((entries) => {
+  entries.forEach((e) => {
+    if (e.isIntersecting) e.target.classList.add("visible");
+  });
+}, { threshold: 0.08 });
+document.querySelectorAll(".reveal").forEach((el) => io.observe(el));
 
 $("city-form").addEventListener("submit", (e) => {
   e.preventDefault();
@@ -235,17 +302,21 @@ $("alert-form").addEventListener("submit", async (e) => {
   const base = getApiBase();
   if (base) {
     try {
-      await fetch(`${base}/api/alerts`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-      $("alert-msg").textContent = "Saved to AWS DynamoDB!";
+      const r = await fetch(`${base}/api/alerts`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+      const d = await r.json();
+      if (d && d.alert) {
+        $("alert-msg").textContent = "Saved to AWS Lambda / DynamoDB!";
+        loadAlerts();
+        return;
+      }
     } catch {
-      $("alert-msg").textContent = "AWS endpoint unreachable; saved locally.";
+      // Fallback to local
     }
-  } else {
-    const items = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-    items.unshift(payload);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(items.slice(0, 20)));
-    $("alert-msg").textContent = "Saved locally (add AWS API URL to persist in DynamoDB).";
   }
+  const items = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+  items.unshift(payload);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(items.slice(0, 20)));
+  $("alert-msg").textContent = "Saved locally (upload fogsafe-lambda.zip to persist on AWS).";
   loadAlerts();
 });
 

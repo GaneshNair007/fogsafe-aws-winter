@@ -1,0 +1,10 @@
+version: 1
+frontend:
+  phases:
+    build:
+      commands:
+        - echo "Static FogSafe frontend ready"
+  artifacts:
+    baseDirectory: frontend
+    files:
+      - '**/*'
