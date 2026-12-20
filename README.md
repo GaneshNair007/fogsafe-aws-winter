@@ -19,7 +19,7 @@ flowchart LR
 
 - **Backend:** [`backend/lambda_function.py`](backend/lambda_function.py) — zero-dependency Python 3.12 AWS Lambda handler computing Fog Risk Score (0–100), visibility bands (`CLEAR` → `DENSE FOG`), PM2.5 air band, commute advice, and lowest-risk 12-hour departure window.
 - **Infrastructure as Code:** [`template.yaml`](template.yaml) — **AWS SAM** template defining `FogSafeApi` (HTTP API), `FogSafeFunction` (Lambda), and `FogSafeAlertsTable` (DynamoDB `PAY_PER_REQUEST`).
-- **Frontend:** [`frontend/`](frontend/) — zero-build responsive HTML/CSS/JS dashboard with quick city presets, 12-hour risk bar chart, one-click WhatsApp morning briefing copy, and DynamoDB alert saving.
+- **Frontend:** [`frontend/`](frontend/) — zero-build responsive HTML/CSS/JS dashboard with an actionable commute decision banner, commuter profiles (car, two-wheeler, school bus, walking/sensitive), English/Hindi advice toggle, quick city presets, accessible 12-hour risk timeline, local community visibility reporting, one-click WhatsApp morning briefing copy, and DynamoDB alert saving.
 - **Tests:** [`tests/test_lambda.py`](tests/test_lambda.py) — unit tests covering fog risk classification, departure window optimizer, CORS, DynamoDB/local alert roundtrip, and stubbed Open-Meteo handler responses.
 
 ## Run Locally (30 Seconds)

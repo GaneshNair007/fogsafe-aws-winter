@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>FogSafe — Winter Morning Visibility &amp; Festive Commute Guide</title>
+  <title>FogSafe — Winter morning visibility &amp; commute planner</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
@@ -55,34 +55,70 @@
 
   <main class="container">
     <header class="hero">
-      <div class="eyebrow">AWS Winter Hacks 2026 · Live Visibility Dispatch</div>
+      <div class="eyebrow">AWS Winter Hacks 2026 · Live visibility dispatch</div>
       <h1>Fog<span>Safe</span></h1>
       <p class="subtitle">
         A warm morning companion for cold Indian winters. Live fog risk, visibility,
-        PM2.5 air quality, and the safest departure window—deployed on
+        PM2.5 air quality, and a clear departure decision—deployed on
         <strong>AWS Amplify &amp; AWS Lambda (ap-south-1)</strong>.
       </p>
 
-      <form id="city-form" class="search-row">
-        <input id="city-input" type="text" value="Delhi" placeholder="City (e.g. Delhi, Lucknow, Chandigarh, Shimla)..." aria-label="City name" />
-        <button type="submit" id="check-btn">Check Fog Window</button>
+      <form id="city-form" class="search-row" role="search">
+        <label for="city-input" class="sr-only">City name</label>
+        <input
+          id="city-input"
+          name="city"
+          type="search"
+          autocomplete="address-level2"
+          value="Delhi"
+          placeholder="City (e.g. Delhi, Lucknow, Chandigarh, Shimla)…"
+        />
+        <button type="submit" id="check-btn">Check fog window</button>
       </form>
-      <div class="quick-cities" aria-label="Quick city presets">
-        <button type="button" data-city="Delhi">Delhi</button>
-        <button type="button" data-city="Lucknow">Lucknow</button>
-        <button type="button" data-city="Chandigarh">Chandigarh</button>
-        <button type="button" data-city="Jaipur">Jaipur</button>
-        <button type="button" data-city="Shimla">Shimla</button>
-        <button type="button" data-city="Bengaluru">Bengaluru</button>
+      <div class="quick-cities" role="group" aria-label="Quick city presets">
+        <button type="button" data-city="Delhi" aria-pressed="true">Delhi</button>
+        <button type="button" data-city="Lucknow" aria-pressed="false">Lucknow</button>
+        <button type="button" data-city="Chandigarh" aria-pressed="false">Chandigarh</button>
+        <button type="button" data-city="Jaipur" aria-pressed="false">Jaipur</button>
+        <button type="button" data-city="Shimla" aria-pressed="false">Shimla</button>
+        <button type="button" data-city="Bengaluru" aria-pressed="false">Bengaluru</button>
       </div>
     </header>
 
-    <section id="status-bar" class="status-bar" role="status">Checking live winter sky…</section>
+    <section id="status-bar" class="status-bar" role="status" aria-live="polite">Checking live winter sky…</section>
 
     <section id="dashboard" class="dashboard hidden">
+      <!-- Actionable commuter decision banner -->
+      <section id="decision-card" class="card decision-card" aria-live="polite">
+        <div class="decision-main">
+          <div class="decision-eyebrow">
+            <span class="label" id="decision-kicker">Commute decision</span>
+            <div class="lang-toggle" role="group" aria-label="Advice language">
+              <button type="button" data-lang="en" aria-pressed="true">EN</button>
+              <button type="button" data-lang="hi" aria-pressed="false">हिं</button>
+            </div>
+          </div>
+          <div class="decision-title-row">
+            <span id="decision-icon" class="decision-icon" aria-hidden="true">●</span>
+            <h2 id="decision-headline">--</h2>
+          </div>
+          <p id="decision-reason" class="advice">--</p>
+        </div>
+
+        <div class="profile-picker" role="group" aria-label="Commuter profile">
+          <span class="label">Travelling as</span>
+          <div class="profile-chips">
+            <button type="button" data-profile="car" aria-pressed="true">Car</button>
+            <button type="button" data-profile="two-wheeler" aria-pressed="false">Two-wheeler</button>
+            <button type="button" data-profile="school" aria-pressed="false">School bus</button>
+            <button type="button" data-profile="sensitive" aria-pressed="false">Walking / sensitive</button>
+          </div>
+        </div>
+      </section>
+
       <div class="grid metrics">
         <article class="card risk-card">
-          <span class="label">Fog &amp; Air Risk</span>
+          <span class="label">Fog &amp; air risk</span>
           <div class="big-row">
             <span id="risk-score" class="big">--</span>
             <span id="fog-band" class="pill">--</span>
@@ -108,66 +144,90 @@
 
       <section class="card best-window">
         <div>
-          <span class="label">Best Departure Window · Next 12 Hours</span>
+          <span class="label">Best departure window · Next 12 hours</span>
           <h2 id="best-time">--:-- IST</h2>
           <p id="best-detail" class="meta">--</p>
         </div>
-        <button type="button" id="copy-briefing">Copy WhatsApp Briefing</button>
+        <div class="action-group">
+          <button type="button" id="copy-briefing">Copy WhatsApp briefing</button>
+          <span id="copy-status" class="meta sr-only" role="status" aria-live="polite"></span>
+        </div>
       </section>
 
       <section class="card">
         <div class="card-head">
-          <h2>12-Hour Fog Risk Timeline</h2>
+          <h2>12-hour fog risk timeline</h2>
           <span id="backend-badge" class="meta">AWS Lambda / Open-Meteo</span>
         </div>
-        <div id="timeline" class="timeline"></div>
+        <div class="timeline-legend" aria-hidden="true">
+          <span class="legend-item"><span class="swatch"></span>Low (0–34)</span>
+          <span class="legend-item"><span class="swatch warn"></span>Caution (35–64)</span>
+          <span class="legend-item"><span class="swatch danger"></span>High risk (65–100)</span>
+        </div>
+        <div id="timeline" class="timeline" role="list" aria-label="Hourly fog risk forecast"></div>
       </section>
 
       <section class="grid two-col">
         <article class="card">
-          <h2>Save Morning Alert (DynamoDB)</h2>
+          <h2>Save morning alert</h2>
           <form id="alert-form" class="stack">
-            <label>Leave Time
-              <input id="alert-time" type="time" value="08:00" required />
+            <label for="alert-time">Leave time
+              <input id="alert-time" name="leave_time" type="time" value="08:00" required />
             </label>
-            <label>Alert if Risk ≥
-              <input id="alert-threshold" type="number" min="10" max="100" value="45" required />
+            <label for="alert-threshold">Alert if risk is at least
+              <input id="alert-threshold" name="threshold_risk" type="number" inputmode="numeric" min="10" max="100" value="45" required />
             </label>
-            <label>Commute Note
-              <input id="alert-note" type="text" maxlength="120" value="Morning college / festive ride" required />
+            <label for="alert-note">Commute note
+              <input id="alert-note" name="note" type="text" maxlength="120" value="Morning college commute" required />
             </label>
-            <button type="submit">Save Alert</button>
+            <button type="submit">Save alert</button>
           </form>
-          <p id="alert-msg" class="meta"></p>
+          <p id="alert-msg" class="meta feedback-msg" role="status" aria-live="polite"></p>
         </article>
 
         <article class="card">
-          <h2>Saved Commute Alerts</h2>
+          <h2>Saved commute alerts</h2>
           <ul id="alerts-list" class="alerts-list">
-            <li class="meta">No alerts saved yet.</li>
+            <li class="meta empty-state">No commute alerts yet. Set a leave time and risk threshold to plan ahead before dense fog hits.</li>
           </ul>
         </article>
       </section>
 
+      <section class="card community-card">
+        <div class="card-head">
+          <h2>Community road visibility</h2>
+          <span id="report-count" class="meta">0 local reports today</span>
+        </div>
+        <p class="meta">Share what you see outside so nearby commuters know whether forecast conditions match the road.</p>
+        <div class="report-actions" role="group" aria-label="Submit a visibility report">
+          <button type="button" class="report-btn" data-report="dense">Report dense fog</button>
+          <button type="button" class="report-btn" data-report="mist">Report light mist</button>
+          <button type="button" class="report-btn" data-report="clear">Report clear road</button>
+        </div>
+        <p id="report-msg" class="meta feedback-msg" role="status" aria-live="polite"></p>
+        <ul id="reports-list" class="alerts-list"></ul>
+      </section>
+
       <section class="card api-config">
         <details>
-          <summary>AWS Backend Endpoint Settings</summary>
+          <summary>Backend endpoint settings</summary>
           <div class="config-row">
-            <input id="api-base" type="url" placeholder="https://yofshdh5fupacoqw24yqtirlge0vvctn.lambda-url.ap-south-1.on.aws" />
+            <label for="api-base" class="sr-only">AWS Lambda API URL</label>
+            <input id="api-base" name="api_base" type="url" autocomplete="url" placeholder="https://yofshdh5fupacoqw24yqtirlge0vvctn.lambda-url.ap-south-1.on.aws" />
             <button type="button" id="save-api">Apply</button>
           </div>
-          <p class="meta">Connected to AWS Lambda (`ap-south-1`). Falls back gracefully to direct Open-Meteo if the endpoint is unreachable.</p>
+          <p class="meta">Connected to AWS Lambda (ap-south-1). Falls back to direct Open-Meteo if the endpoint is unreachable.</p>
         </details>
       </section>
     </section>
 
     <footer class="footer">
       <span>FogSafe · Winter Hacks 2026 (MIT License)</span>
-      <a href="https://github.com/GaneshNair007/fogsafe-aws-winter" target="_blank" rel="noreferrer">GitHub Repo ↗</a>
+      <a href="https://github.com/GaneshNair007/fogsafe-aws-winter" target="_blank" rel="noreferrer">View source on GitHub ↗</a>
     </footer>
   </main>
 
-  <button id="snow-toggle" class="snow-toggle" type="button" aria-label="Toggle snowfall">❄ Snow on</button>
+  <button id="snow-toggle" class="snow-toggle" type="button" aria-pressed="true" aria-label="Toggle snowfall animation">❄ Snow on</button>
   <script src="app.js"></script>
 </body>
 </html>
